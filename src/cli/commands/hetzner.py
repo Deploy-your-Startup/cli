@@ -1,11 +1,48 @@
 """``startup hetzner``: Hetzner account, token and domain setup."""
 
+from pathlib import Path
+
 import click
 
 
 @click.group()
 def hetzner():
     """Hetzner Cloud account, project, domain & token management via browser automation."""
+
+
+@hetzner.group()
+def inference():
+    """Manage Hetzner Inference access for an application."""
+
+
+@inference.command("setup")
+@click.option(
+    "--working-directory",
+    type=click.Path(path_type=Path),
+    default="deployment",
+    show_default=True,
+)
+@click.option(
+    "--environment", type=click.Choice(["production", "staging"]), required=True
+)
+@click.option(
+    "--name", required=True, help="Unique Inference Token name in the Hetzner project."
+)
+@click.option("--cost-cap", required=True, help="Monthly limit in EUR excluding VAT.")
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    help="Preview the requested setup without contacting Hetzner.",
+)
+def inference_setup(
+    working_directory: Path, environment: str, name: str, cost_cap: str, dry_run: bool
+) -> None:
+    """Create or update the environment's Inference Token and store it in Vault."""
+    from cli.hetzner.inference import parse_cost_cap, setup_inference
+
+    setup_inference(
+        working_directory, environment, name, parse_cost_cap(cost_cap), dry_run=dry_run
+    )
 
 
 @hetzner.command("setup")
