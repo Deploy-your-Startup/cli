@@ -20,6 +20,22 @@ while keeping ownership and room to grow.
 [Get started](https://deploy-your-startup.com/get-started) ·
 [Report an issue](https://github.com/Deploy-your-Startup/cli/issues)
 
+## Hetzner Inference
+
+From a project with an Ansible Vault and a read/write Hetzner Cloud API token
+for the selected environment:
+
+```bash
+startup hetzner inference setup --environment production \
+  --name sample-app-production --cost-cap 1.00
+```
+
+Add `--dry-run` to preview. The command creates a token with a monthly cap in
+EUR before VAT and stores the key as `backend_hetzner_inference_token` in the
+environment's Vault. Run it again with the same name to check or update the
+cap. See the [deployment example](https://github.com/Deploy-your-Startup/deploy#hetzner-inference-for-a-backend)
+to pass the key to your application.
+
 ## Your first startup
 
 Start on macOS with Git and a GitHub account. Server access, browser automation
