@@ -41,11 +41,9 @@ dev = [
     # had grown. Bump this deliberately, then run `./make.sh format`.
     "pytest-xdist==3.8.0",
     "ruff>=0.16.0,<0.18",
-    # Exact pin, not a range: ty is 0.0.x and explicitly has no stable API —
-    # diagnostics can change between any two releases. Since `./make.sh lint`
-    # gates CI, an unpinned bump would turn every pipeline red at once. Bump
-    # deliberately, then run `./make.sh lint`.
-    "ty==0.0.107",
+    # Pin ty exactly so local lint and CI use the same diagnostics. Minor
+    # releases can add type errors. Run `./make.sh lint` after each bump.
+    "ty==1.1.0",
 ]
 server = [
     "fastapi>=0.141.1",
