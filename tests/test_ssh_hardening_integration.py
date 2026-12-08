@@ -16,11 +16,13 @@ POLICY = "/etc/ssh/sshd_config.d/00-startup-ssh.conf"
 CLASSICAL = "-oKexAlgorithms=curve25519-sha256"
 # With Docker's high open-file limit, apt in Debian testing stalls for minutes.
 # Ubuntu starts OpenSSH through its socket, as the nodes in production do.
+# Debian mounts an empty /tmp at boot, which would hide the test's files on Linux.
 DOCKERFILE = """FROM @BASE@
 RUN ulimit -n 1024 && apt-get update \\
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd openssh-server openssh-client \\
  && printf 'PermitRootLogin prohibit-password\\nPasswordAuthentication yes\\n' > /etc/ssh/sshd_config.d/50-fixture.conf \\
  && systemctl disable ssh.service && systemctl enable ssh.socket \\
+ && systemctl mask tmp.mount \\
  && mkdir -p /root/.ssh /etc/systemd/system/ssh.service.d && chmod 700 /root/.ssh
 CMD ["/usr/lib/systemd/systemd"]
 """
@@ -211,10 +213,16 @@ def server(images, tmp_path, request):
         )
         (binaries / "ssh").chmod(0o755)
         if modern:
-            for name, command in (("ssh-in-node", "ssh"), ("ssh-keygen", "ssh-keygen")):
-                (binaries / name).write_text(
-                    f'#!/bin/sh\nexec docker exec -i {container} {command} "$@"\n'
-                )
+            node = f"docker exec -i {container}"
+            (binaries / "ssh-in-node").write_text(f'#!/bin/sh\nexec {node} ssh "$@"\n')
+            # The node writes as root; on Linux the test must own its new keys.
+            owner = f"{os.getuid()}:{os.getgid()}"
+            (binaries / "ssh-keygen").write_text(
+                f'#!/bin/sh\n{node} ssh-keygen "$@" || exit\n'
+                'for path in "$@"; do :; done\n'
+                f'[ ! -f "$path.pub" ] || {node} chown {owner} "$path" "$path.pub"\n'
+            )
+            for name in ("ssh-in-node", "ssh-keygen"):
                 (binaries / name).chmod(0o755)
         variables = server.project / "group_vars/all.yml"
         variables.parent.mkdir()
