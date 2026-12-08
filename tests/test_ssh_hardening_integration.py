@@ -14,11 +14,12 @@ SOURCE = Path(__file__).resolve().parents[1] / "src"
 PASSWORD = "synthetic-integration-password"
 POLICY = "/etc/ssh/sshd_config.d/00-startup-ssh.conf"
 CLASSICAL = "-oKexAlgorithms=curve25519-sha256"
+# Ubuntu starts OpenSSH through its socket, as the nodes in production do.
 DOCKERFILE = """FROM ubuntu:26.04
 RUN apt-get update \\
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd openssh-server \\
  && printf 'PermitRootLogin prohibit-password\\nPasswordAuthentication yes\\n' > /etc/ssh/sshd_config.d/50-fixture.conf \\
- && systemctl disable ssh.socket && systemctl enable ssh.service \\
+ && systemctl disable ssh.service && systemctl enable ssh.socket \\
  && mkdir -p /root/.ssh /etc/systemd/system/ssh.service.d && chmod 700 /root/.ssh
 CMD ["/usr/lib/systemd/systemd"]
 """
