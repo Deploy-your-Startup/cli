@@ -563,7 +563,7 @@ exchange. Servers are then changed one at a time:
 
 Repeating the command is safe. `startup ssh harden --revert --execute` removes
 the policy. Anyone who logs in with a password, or with an OpenSSH client older
-than 8.5, loses access, including people the command cannot check. Keep the
+than 9.0, loses access, including people the command cannot check. Keep the
 provider console available and run a deployment afterwards. SSH keys and host
 keys are not replaced.
 
