@@ -17,13 +17,13 @@ DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-templa
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
 VUE_TEMPLATE_VERSION = "a32d247ab5e38681dbef6a0bb89690e5c66b3a22"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
-VUE_NESTJS_TEMPLATE_VERSION = "3f699c7fb836a4d0196929608a22cc948a10afce"
+VUE_NESTJS_TEMPLATE_VERSION = "a6d06d2c8b64a7fb91efec8f28af2797ced3184f"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
 DEFAULT_TEMPLATE_VERSION = "2ed57b3da570f35cc07601442901aeefd3efb69a"
-PITCH_TEMPLATE_VERSION = "v0.1.7"
+PITCH_TEMPLATE_VERSION = "2a1af2f73fec71e940cfe26e6ab5bc435f021649"
 
 ANSWERS_FILE = ".copier-answers.yml"
 PUBLIC_FIELDS = {
