@@ -180,6 +180,7 @@ password comes from the configured backend (Keychain or 1Password).
 | Back up / restore | `startup ansible backup …` / `startup ansible restore …` |
 | Update server packages | `startup ansible update-vms … [--reboot]` |
 | Preview Ubuntu LTS upgrade | `startup ansible os-upgrade … --target-version 26.04 --dry-run` |
+| Inspect SSH access; allow only keys and hybrid key exchange | `startup ssh status`, `startup ssh harden`, then `startup ssh harden --execute` |
 | Upgrade k3s / cert-manager | `startup ansible k3s-upgrade …` / `startup ansible cert-manager-upgrade …` |
 | Move one project to newer shared workflows and roles | `startup update --check`, then `startup update` (`--version <release>` to choose or roll back) |
 | Move a project off a per-owner `deploy-your-startup` copy, once | `startup migrate deploy --dry-run`, then `startup migrate deploy` |
@@ -222,6 +223,12 @@ upgrade one at a time; single-node clusters have downtime. Local simulated
 integration checks do not establish compatibility: qualify a disposable real
 deployment before production. After a controller disconnect, rerun the same
 command; node-side failures require operator recovery, not automatic retries.
+
+`startup ssh harden --execute` affects everyone who logs in to the servers,
+including attached startups. Show the preview and get an explicit yes first.
+Servers undo the change themselves unless fresh logins succeed; never bypass
+that check or edit the SSH configuration by hand. Afterwards run a deployment to
+prove the CI login. Undo with `startup ssh harden --revert --execute`.
 
 `os-upgrade --execute`, `infrastructure`, `restore`, `k3s-upgrade` and `cert-manager-upgrade` can
 replace servers, delete data or interrupt the site. Explain what will change

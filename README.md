@@ -539,6 +539,34 @@ For reviewing an unpublished shared deployment branch, use
 `deploy_ref`. The generated workflows and initial local shared-role checkout use that ref;
 an explicit local role pin remains authoritative.
 
+### SSH hardening
+
+`startup ssh` allows only key logins and hybrid post-quantum key exchange on the
+project's servers. It needs no change to the project or its deployment release.
+
+```bash
+startup ssh status
+startup ssh harden
+startup ssh harden --execute
+```
+
+`status` and `harden` without `--execute` change nothing. Run them from the
+project root; for a shared cluster, from the owner's project. Before the change,
+your SSH access and the project's deploy key must both log in with a hybrid key
+exchange. Servers are then changed one at a time:
+
+1. The server schedules its own rollback (`--rollback-seconds`, 300 by default).
+2. The new policy is validated and loaded.
+3. Your access and the deploy key log in again over new connections.
+4. Only then is the rollback cancelled. If you lose the connection, the server
+   restores its previous policy without you.
+
+Repeating the command is safe. `startup ssh harden --revert --execute` removes
+the policy. Anyone who logs in with a password, or with an OpenSSH client older
+than 8.5, loses access, including people the command cannot check. Keep the
+provider console available and run a deployment afterwards. SSH keys and host
+keys are not replaced.
+
 ### Ubuntu LTS release upgrades
 
 `update-vms` updates packages within the installed Ubuntu release. Use
