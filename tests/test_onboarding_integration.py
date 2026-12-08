@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from cli.template_commands import DEFAULT_TEMPLATE_VERSION, VUE_TEMPLATE_VERSION
+from cli.template_commands import (
+    DEFAULT_TEMPLATE_VERSION,
+    PITCH_TEMPLATE_VERSION,
+    VUE_NESTJS_TEMPLATE_VERSION,
+    VUE_TEMPLATE_VERSION,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -165,7 +170,7 @@ def test_pitch_launch_pins_builtin_and_preserves_explicit_templates(tmp_path):
     )
     # THEN the plan names the pinned release, preserves overrides and cancels.
     for result, version in [
-        (default, "v0.1.7"),
+        (default, PITCH_TEMPLATE_VERSION),
         (explicit, "v2.0.0"),
         (custom, "HEAD"),
     ]:
@@ -247,11 +252,16 @@ def test_interactive_stack_and_target_choices_precede_credentials(tmp_path):
             f"Vue + Django/FastAPI {VUE_TEMPLATE_VERSION}",
             "Bring your own server",
         ),
-        ("3", "example.com\nn\n", "Pitch v0.1.7", "Cloudflare Pages"),
+        (
+            "3",
+            "example.com\nn\n",
+            f"Pitch {PITCH_TEMPLATE_VERSION}",
+            "Cloudflare Pages",
+        ),
         (
             "4",
             "1\nexample.com\n\nn\n",
-            "Vue + NestJS 3f699c7fb836a4d0196929608a22cc948a10afce",
+            f"Vue + NestJS {VUE_NESTJS_TEMPLATE_VERSION}",
             "Bring your own server",
         ),
     ]
