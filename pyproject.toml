@@ -7,7 +7,7 @@ name = "deploy-your-startup-cli"
 dynamic = ["version"]
 description = "CLI tool for Deploy Your Startup operations"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [
@@ -15,7 +15,7 @@ authors = [
 ]
 dependencies = [
     "copier==9.19.1",
-    "ansible==14.7.0",
+    "ansible==15.1.0",
     "click>=8.4.2",
     # Runtime requirement of the hetzner.hcloud Ansible collection (the deploy
     # playbooks import it); not imported by the CLI code directly.
