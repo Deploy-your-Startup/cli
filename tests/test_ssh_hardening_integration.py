@@ -14,10 +14,11 @@ SOURCE = Path(__file__).resolve().parents[1] / "src"
 PASSWORD = "synthetic-integration-password"
 POLICY = "/etc/ssh/sshd_config.d/00-startup-ssh.conf"
 CLASSICAL = "-oKexAlgorithms=curve25519-sha256"
+# With Docker's high open-file limit, apt in Debian testing stalls for minutes.
 # Ubuntu starts OpenSSH through its socket, as the nodes in production do.
-DOCKERFILE = """FROM ubuntu:26.04
-RUN apt-get update \\
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd openssh-server \\
+DOCKERFILE = """FROM @BASE@
+RUN ulimit -n 1024 && apt-get update \\
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd openssh-server openssh-client \\
  && printf 'PermitRootLogin prohibit-password\\nPasswordAuthentication yes\\n' > /etc/ssh/sshd_config.d/50-fixture.conf \\
  && systemctl disable ssh.service && systemctl enable ssh.socket \\
  && mkdir -p /root/.ssh /etc/systemd/system/ssh.service.d && chmod 700 /root/.ssh
@@ -29,12 +30,12 @@ LOSE_ALL_KEYS = "mv authorized_keys saved"
 LOSE_DEPLOY_KEY = "cp authorized_keys saved; grep -v deploy-key saved > authorized_keys"
 
 
-def run(*command, check=True, **kwargs):
+def run(*command, check=True, timeout=300, **kwargs):
     return subprocess.run(
         [str(part) for part in command],
         text=True,
         capture_output=True,
-        timeout=300,
+        timeout=timeout,
         check=check,
         **kwargs,
     )
@@ -50,13 +51,22 @@ def wait(condition, seconds):
 
 
 @pytest.fixture(scope="module")
-def image(tmp_path_factory):
+def images(tmp_path_factory):
     if not shutil.which("docker") or run("docker", "info", check=False).returncode:
         pytest.skip("needs a running Docker daemon for the SSH node")
-    context = tmp_path_factory.mktemp("ssh-node")
-    (context / "Dockerfile").write_text(DOCKERFILE)
-    run("docker", "build", "--iidfile", context / "id", context)
-    return (context / "id").read_text().strip()
+    built = {}
+
+    def build(base):
+        if base not in built:
+            context = tmp_path_factory.mktemp("ssh-node")
+            (context / "Dockerfile").write_text(DOCKERFILE.replace("@BASE@", base))
+            run(
+                *("docker", "build", "--iidfile", context / "id", context),
+            )
+            built[base] = (context / "id").read_text().strip()
+        return built[base]
+
+    return build
 
 
 class Server:
@@ -124,21 +134,29 @@ def vault(files, name, content):
     (files / "deployment" / name).write_text(encrypted)
 
 
+def commit(directory):
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    run("git", "init", "-q", "-b", "main", cwd=directory)
+    run("git", "add", ".", cwd=directory)
+    run("git", *identity, "commit", "-q", "-m", "state", cwd=directory)
+
+
 def shared_release(files):
     """The external release boundary; `startup ssh` uses only its Ansible setup."""
     source = files / "shared"
     (source / "roles").mkdir(parents=True)
     (source / "roles/README.md").write_text("roles\n")
     (source / "ansible.cfg").write_text("[defaults]\n")
-    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
-    run("git", "init", "-q", "-b", "main", cwd=source)
-    run("git", "add", ".", cwd=source)
-    run("git", *identity, "commit", "-q", "-m", "release", cwd=source)
+    commit(source)
     return source.as_uri()
 
 
 @pytest.fixture(params=["hcloud"])
-def server(image, tmp_path, request):
+def server(images, tmp_path, request):
+    # `openssh-10.6` stands for the release that adds hybrid login keys. Its node
+    # also serves as the operator's computer, so client and server support them.
+    modern = request.param == "openssh-10.6"
+    image = images("debian:forky-slim" if modern else "ubuntu:26.04")
     for name in ("operator", "deploy", "stranger"):
         run(
             *("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"{name}-key"),
@@ -146,7 +164,8 @@ def server(image, tmp_path, request):
         )
     container = run(
         *("docker", "run", "-d", "--rm", "--privileged", "--cgroupns=private"),
-        *("--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22", image),
+        *("--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22"),
+        *("-v", f"{tmp_path}:{tmp_path}", image),
     ).stdout.strip()
     try:
         port = run("docker", "port", container, "22/tcp").stdout.split(":")[-1].strip()
@@ -156,9 +175,15 @@ def server(image, tmp_path, request):
         )
         server.sh(f"cat > /root/.ssh/authorized_keys <<'EOF'\n{keys}EOF")
         server.project.mkdir()
-        inventory = {"ansible_host": "127.0.0.1", "ansible_port": int(port)}
+        inventory = {
+            "ansible_host": "127.0.0.1",
+            "ansible_port": 22 if modern else int(port),
+        }
         # A static file replaces only the Hetzner API lookup.
-        (server.project / f"inventory.{request.param}.yml").write_text(
+        (
+            server.project
+            / f"inventory.{'byos' if request.param == 'byos' else 'hcloud'}.yml"
+        ).write_text(
             yaml.safe_dump(
                 {
                     "all": {
@@ -177,7 +202,7 @@ def server(image, tmp_path, request):
         binaries.mkdir()
         (binaries / "ssh").write_text(
             "#!/bin/sh\n"
-            f"real={shutil.which('ssh')}\n"
+            f"real={'ssh-in-node' if modern else shutil.which('ssh')}\n"
             '[ "$1" = -Q ] && exec "$real" "$@"\n'
             f'known="-oUserKnownHostsFile={tmp_path / "known_hosts"}"\n'
             '[ "$1" = -F ] && exec "$real" "$known" "$@"\n'
@@ -185,6 +210,23 @@ def server(image, tmp_path, request):
             f'exec "$real" "$known" -oIdentityAgent=none -i {tmp_path / "operator"} "$@"\n'
         )
         (binaries / "ssh").chmod(0o755)
+        if modern:
+            for name, command in (("ssh-in-node", "ssh"), ("ssh-keygen", "ssh-keygen")):
+                (binaries / name).write_text(
+                    f'#!/bin/sh\nexec docker exec -i {container} {command} "$@"\n'
+                )
+                (binaries / name).chmod(0o755)
+        variables = server.project / "group_vars/all.yml"
+        variables.parent.mkdir()
+        variables.write_text(
+            "ssh_public_keys:\n"
+            '  - name: "{{ project_name }}_ci_key"\n'
+            f"    key: {(tmp_path / 'deploy.pub').read_text()}"
+            '  - name: "{{ project_name }}_user_key"\n'
+            f"    key: {(tmp_path / 'operator.pub').read_text()}"
+            "\n# kept comment\nsecret: !vault |\n  $ANSIBLE_VAULT;1.1;AES256\n  6162\n"
+        )
+        commit(server.project)
         server.env = {
             **os.environ,
             "PATH": f"{binaries}:{os.environ['PATH']}",
@@ -194,6 +236,8 @@ def server(image, tmp_path, request):
             "STARTUP_ANSIBLE_REPO_URL": shared_release(tmp_path),
             "UV_PROJECT_ENVIRONMENT": str(Path(sys.executable).parent.parent),
             "UV_NO_SYNC": "1",
+            # Temporary key files must be visible to the node's OpenSSH client.
+            "TMPDIR": str(tmp_path),
         }
         assert wait(lambda: server.works("operator"), 40), server.login("operator")
         yield server
@@ -212,15 +256,16 @@ def test_status_and_preview_change_nothing(server):
         assert "Password login:          on" in result.stdout
         assert "Classical key exchange:  on" in result.stdout
         assert "both log in" in result.stdout
+        assert "not possible yet, the server needs OpenSSH 10.6" in result.stdout
         assert PASSWORD not in result.stdout + result.stderr
     assert "KexAlgorithms mlkem768x25519-sha256" in preview.stdout
     assert "Preview only" in preview.stdout
     assert server.unchanged()
 
 
-@pytest.mark.parametrize("server", ["hcloud", "byos"], indirect=True)
+@pytest.mark.parametrize("server", ["hcloud", "byos", "openssh-10.6"], indirect=True)
 def test_harden_is_repeatable_and_reversible(server):
-    # GIVEN a Hetzner or bring-your-own server, WHEN it is hardened twice.
+    # GIVEN a Hetzner, bring-your-own or newer server, WHEN it is hardened twice.
     first = server.startup("harden", "--execute")
     assert first.returncode == 0, first.stdout + first.stderr
     second = server.startup("harden", "--execute")
@@ -275,7 +320,7 @@ def test_lost_deploy_access_is_undone_at_once(server):
     # THEN the operator's connection restores the node.
     assert result.returncode != 0
     assert "Deploy key login failed" in result.stderr
-    assert "The previous policy is active again" in result.stderr
+    assert "The previous state is active again" in result.stderr
     assert server.unchanged()
 
 
@@ -287,7 +332,7 @@ def test_node_recovers_alone_from_a_complete_lockout(server):
     # THEN the node restores every login without any connection to it.
     assert result.returncode != 0
     assert "Operator login failed" in result.stderr
-    assert "The node restored its previous policy" in result.stderr
+    assert "The node restored its previous state" in result.stderr
     assert server.unchanged()
 
 
@@ -313,3 +358,176 @@ def test_attached_project_cannot_change_the_shared_cluster(server):
     assert result.returncode != 0
     assert "run it from example/owner" in result.stderr
     assert server.unchanged()
+
+
+def fingerprint(path):
+    return run("ssh-keygen", "-lf", path).stdout.split()[1]
+
+
+def variables(server):
+    return (server.project / "group_vars/all.yml").read_text()
+
+
+def authorized(server):
+    return server.sh("cat /root/.ssh/authorized_keys").stdout
+
+
+def test_add_and_remove_a_key(server):
+    # GIVEN another computer's public key, WHEN it is previewed.
+    before = variables(server)
+    key = server.files / "stranger.pub"
+    preview = server.startup("add-key", key)
+
+    # THEN nothing changes.
+    assert preview.returncode == 0, preview.stdout + preview.stderr
+    assert not server.works("stranger")
+    assert variables(server) == before
+
+    # WHEN it is added twice, THEN it logs in and is recorded exactly once.
+    for _ in range(2):
+        added = server.startup("add-key", key, "--execute")
+        assert added.returncode == 0, added.stdout + added.stderr
+    blob = key.read_text().split()[1]
+    assert server.works("stranger")
+    assert authorized(server).count(blob) == variables(server).count(blob) == 1
+    assert "# kept comment" in variables(server)
+
+    # WHEN it was used recently, THEN removing it is refused and it still works.
+    refused = server.startup("remove-key", fingerprint(key), "--execute")
+    assert refused.returncode != 0
+    assert "this key logged in at" in refused.stderr
+    assert server.works("stranger")
+    listed = server.startup("keys")
+    assert fingerprint(key) in listed.stdout
+
+    # WHEN the owner overrides that, THEN only this key is gone.
+    options = ("--unused-hours", "0", "--execute")
+    removed = server.startup("remove-key", fingerprint(key), *options)
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert not server.works("stranger")
+    assert server.works("operator")
+    assert server.works("deploy")
+    assert variables(server) == before
+
+
+def test_private_and_unsupported_keys_are_refused(server):
+    # GIVEN a private key file, WHEN adding it, THEN its content is not used.
+    private = server.startup("add-key", server.files / "stranger", "--execute")
+    assert private.returncode != 0
+    assert "never a private key" in private.stderr
+
+    # GIVEN a server without hybrid login keys, WHEN rotating to one.
+    options = ("--type", "hybrid", "--runner-confirmed", "--execute")
+    hybrid = server.startup("rotate-ci", *options)
+
+    # THEN the command explains it and keeps the working key.
+    assert hybrid.returncode != 0
+    assert "needs OpenSSH 10.6" in hybrid.stderr
+    assert server.unchanged()
+    assert (
+        run("git", "status", "--porcelain", cwd=server.project).stdout.count("M ") == 0
+    )
+
+
+def test_removing_the_only_operator_key_is_undone(server):
+    # GIVEN the key this computer logs in with, WHEN removing it.
+    own = fingerprint(server.files / "operator.pub")
+    options = ("--unused-hours", "0", "--rollback-seconds", "60", "--execute")
+    result = server.startup("remove-key", own, *options)
+
+    # THEN the server restores it without help and the project stays unchanged.
+    assert result.returncode != 0
+    assert "Operator login failed" in result.stderr
+    assert "The node restored its previous state" in result.stderr
+    assert server.works("operator")
+    assert "operator-key" in variables(server)
+
+
+def rotated_key(server):
+    """The vaulted deploy key as a file, read through the public CLI."""
+    content = run(
+        *(sys.executable, "-m", "cli.startup", "secrets", "get-file"),
+        *("--file", "ci_ssh_key"),
+        cwd=server.project,
+        env=server.env,
+    ).stdout
+    path = server.files / "rotated"
+    path.write_text(content)
+    path.chmod(0o600)
+    return path
+
+
+def test_rotate_ci_key_and_remove_the_previous_one(server):
+    # GIVEN a committed deploy key, WHEN it is rotated.
+    old = fingerprint(server.files / "deploy.pub")
+    result = server.startup("rotate-ci", "--execute")
+
+    # THEN the vault holds a working new key and the old one stays valid.
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "PRIVATE KEY" not in result.stdout + result.stderr
+    new = rotated_key(server)
+    assert server.works(new.name)
+    assert server.works("deploy")
+    assert new.read_text() != (server.files / "deploy").read_text()
+    assert variables(server).count("ssh-ed25519 ") == 3
+
+    # WHEN rotating again before committing, THEN it is refused.
+    again = server.startup("rotate-ci", "--execute")
+    assert again.returncode != 0
+    assert "uncommitted changes" in again.stderr
+
+    # WHEN the old key is removed, THEN only the new deploy key logs in.
+    options = ("--unused-hours", "0", "--execute")
+    removed = server.startup("remove-key", old, *options)
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert server.works(new.name)
+    assert not server.works("deploy")
+    current = server.startup("remove-key", fingerprint(new), *options)
+    assert "This is the current deploy key" in current.stderr
+
+
+@pytest.mark.parametrize("server", ["openssh-10.6"], indirect=True)
+def test_hybrid_deploy_key_on_openssh_10_6(server):
+    # GIVEN OpenSSH 10.6 on the server and this computer.
+    status = server.startup("status")
+    assert "server and this computer ready" in status.stdout, status.stderr
+
+    # WHEN the runner is not confirmed, THEN the rotation is refused.
+    refused = server.startup("rotate-ci", "--type", "hybrid", "--execute")
+    assert "--runner-confirmed" in refused.stderr
+
+    # WHEN it is confirmed, THEN the vaulted hybrid key logs in on its own and
+    # stays out of the list that is uploaded to the provider.
+    options = ("--type", "hybrid", "--runner-confirmed", "--execute")
+    result = server.startup("rotate-ci", *options)
+    assert result.returncode == 0, result.stdout + result.stderr
+    key = rotated_key(server)
+    login = server.sh(
+        f"ssh -vF /dev/null -oBatchMode=yes -oIdentitiesOnly=yes -i {key} "
+        "-oStrictHostKeyChecking=accept-new -oPubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519 "
+        "root@127.0.0.1 true"
+    )
+    assert "Authenticated to 127.0.0.1" in login.stderr
+    assert "ssh-mldsa44-ed25519" in authorized(server)
+    assert "mldsa" not in variables(server)
+
+    # THEN the classical deploy key can be retired.
+    old = fingerprint(server.files / "deploy.pub")
+    removed = server.startup("remove-key", old, "--unused-hours", "0", "--execute")
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert not server.works("deploy")
+
+
+@pytest.mark.parametrize("command", ["status", "harden", "keys", "rotate-ci"])
+def test_commands_explain_a_missing_project(tmp_path, command):
+    # GIVEN a directory without a project, WHEN a command starts there.
+    result = run(
+        *(sys.executable, "-m", "cli.startup", "ssh", command),
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(SOURCE)},
+        check=False,
+    )
+
+    # THEN it names the missing directory instead of failing later.
+    assert result.returncode == 2
+    assert "Directory 'deployment' does not exist" in result.stderr

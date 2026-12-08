@@ -8,6 +8,7 @@ succeeded, so losing the connection halfway cannot leave it unreachable.
 from __future__ import annotations
 
 import hashlib
+import re
 import subprocess
 import time
 from collections.abc import Generator
@@ -28,22 +29,30 @@ HYBRID_KEX = (
     "sntrup761x25519-sha512",
     "sntrup761x25519-sha512@openssh.com",
 )
+# Login keys that combine ML-DSA with Ed25519, available since OpenSSH 10.6.
+HYBRID_TYPE = "ssh-mldsa44-ed25519"
 POLICY = "/etc/ssh/sshd_config.d/00-startup-ssh.conf"
 STATE = "/run/startup-ssh"
 UNIT = "startup-ssh-rollback"
 
+# OpenSSH 10.6 prints setting names in mixed case, earlier releases in lower case.
+# A server does not need the SSH client, so only sshd itself is asked.
 INSPECT = f"""set -eu
 /usr/sbin/sshd -t
-/usr/sbin/sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|kexalgorithms) '
-echo "version $(ssh -V 2>&1)"
-echo "supported $(ssh -Q kex | paste -sd, -)"
+/usr/sbin/sshd -T | grep -iE '^(passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|pubkeyacceptedalgorithms|kexalgorithms) '
+echo "version $(/usr/sbin/sshd -V 2>&1 | grep -o 'OpenSSH_[^,]*' | head -n1)"
+for name in {" ".join(HYBRID_KEX)}; do
+    if /usr/sbin/sshd -t -o "KexAlgorithms=$name" 2>/dev/null; then supported="${{supported:-}}$name,"; fi
+done
+echo "supported ${{supported:-none}}"
+echo "package $(apt-cache policy openssh-server 2>/dev/null | awk '/Candidate:/ {{print $2}}')"
 echo "service $(systemctl is-active ssh.service || true)"
 echo "pending $(systemctl is-active {UNIT}.timer {UNIT}.service | grep -cE '^(active|activating)$' || true)"
 echo "policy $(if [ -f {POLICY} ]; then sha256sum < {POLICY} | cut -d' ' -f1; else echo none; fi)"
 """
 
 # Restores the policy that was active before the pending change.
-ROLLBACK = f"""set -eu
+POLICY_ROLLBACK = f"""set -eu
 if [ -f {STATE}/previous ]; then
     install -m 0644 {STATE}/previous {POLICY}
 else
@@ -54,27 +63,22 @@ systemctl reload ssh.service
 """
 
 # The rollback is scheduled before the first change. Every later failure, even a
-# lost connection or a killed shell, therefore ends in the previous policy.
-CHANGE = f"""set -eu
+# lost connection or a killed shell, therefore ends in the previous state.
+ARM = f"""set -eu
 if systemctl is-active --quiet {UNIT}.timer; then echo 'Another change is pending.' >&2; exit 1; fi
 rm -rf {STATE}
 mkdir -m 0700 {STATE}
-if [ -f {POLICY} ]; then cp {POLICY} {STATE}/previous; fi
 cat > {STATE}/rollback <<'ROLLBACK'
-{ROLLBACK}ROLLBACK
+@ROLLBACK@ROLLBACK
 @STAGE@
 systemd-run --quiet --unit={UNIT} --on-active=@SECONDS@ --timer-property=AccuracySec=1s /bin/sh {STATE}/rollback
 restore() {{ echo "$1" >&2; /bin/sh {STATE}/rollback; systemctl stop {UNIT}.timer; exit 1; }}
-@INSTALL@ || restore 'The policy file could not be changed.'
-/usr/sbin/sshd -t || restore 'OpenSSH rejected the configuration.'
-@VERIFY@
-systemctl reload ssh.service || restore 'OpenSSH could not be reloaded.'
 """
 
 CONFIRM = f"""set -eu
 systemctl stop {UNIT}.timer
 if systemctl is-active --quiet {UNIT}.service; then exit 1; fi
-if [ -f {STATE}/policy ]; then cmp -s {STATE}/policy {POLICY}; else [ ! -e {POLICY} ]; fi
+@CHECK@
 rm -rf {STATE}
 """
 
@@ -125,6 +129,8 @@ class Node:
 @dataclass(frozen=True)
 class State:
     version: str
+    package: str
+    hybrid_login: bool
     passwords: bool
     public_keys: bool
     offered: tuple[str, ...]
@@ -166,12 +172,17 @@ def _inspect(node: Node) -> State:
         raise click.ClickException(
             f"{node.name}: cannot read the SSH configuration.\n{result.stderr.strip()}"
         )
-    values = dict(
-        line.split(" ", 1) for line in result.stdout.splitlines() if " " in line
-    )
+    values = {
+        name.lower(): value
+        for name, _, value in (
+            line.partition(" ") for line in result.stdout.splitlines()
+        )
+    }
     supported = values["supported"].split(",")
     return State(
         version=values["version"],
+        package=values["package"],
+        hybrid_login=HYBRID_TYPE in values["pubkeyacceptedalgorithms"].split(","),
         passwords=values["passwordauthentication"] != "no"
         or values["kbdinteractiveauthentication"] != "no",
         public_keys=values["pubkeyauthentication"] == "yes",
@@ -203,6 +214,21 @@ def _login_problem(node: Node, hybrid: tuple[str, ...]) -> str | None:
     return None
 
 
+def _hybrid_login(state: State) -> str:
+    """Whether the server and this computer are ready for hybrid login keys."""
+    if not state.hybrid_login:
+        offered = re.search(r"(\d+)\.(\d+)p", state.package)
+        if offered and (int(offered[1]), int(offered[2])) >= (10, 6):
+            return f"update the server first, {state.package} is available"
+        return (
+            "not possible yet, the server needs OpenSSH 10.6 "
+            f"(its distribution offers {state.package or 'no known version'})"
+        )
+    if HYBRID_TYPE not in _ssh(["ssh", "-Q", "key"]).stdout.split():
+        return "server ready, this computer needs OpenSSH 10.6"
+    return "server and this computer ready, check the CI runner"
+
+
 def _report(node: Node, state: State, problem: str | None) -> None:
     def on(value: bool) -> str:
         return "on" if value else "off"
@@ -211,6 +237,7 @@ def _report(node: Node, state: State, problem: str | None) -> None:
     click.echo(f"  Password login:          {on(state.passwords)}")
     click.echo(f"  Classical key exchange:  {on(state.classical)}")
     click.echo(f"  Hybrid key exchange:     {', '.join(state.hybrid) or 'unsupported'}")
+    click.echo(f"  Hybrid login keys:       {_hybrid_login(state)}")
     click.echo(f"  Operator and deploy key: {problem or 'both log in'}")
     click.echo(
         f"  Startup policy:          {'none' if state.policy == 'none' else 'installed'}"
@@ -235,46 +262,57 @@ def _differs(state: State, revert: bool) -> bool:
     return state.policy != wanted or state.passwords or state.classical
 
 
-def _change_script(policy: str | None, seconds: int) -> str:
-    stage, install, verify = "", f"rm -f {POLICY}", ""
+def _arm(rollback: str, stage: str, seconds: int) -> str:
+    """Shell code that schedules the rollback and then allows a change."""
+    return (
+        ARM.replace("@ROLLBACK@", rollback)
+        .replace("@STAGE@", stage)
+        .replace("@SECONDS@", str(seconds))
+    )
+
+
+def _policy_script(policy: str | None, seconds: int) -> str:
+    stage = f"if [ -f {POLICY} ]; then cp {POLICY} {STATE}/previous; fi"
+    install, verify = f"rm -f {POLICY}", ""
     if policy is not None:
-        # An earlier drop-in wins in OpenSSH, so check what is really in effect.
-        stage = f"cat > {STATE}/policy <<'POLICY'\n{policy}POLICY"
+        stage += f"\ncat > {STATE}/policy <<'POLICY'\n{policy}POLICY"
         install = f"install -m 0644 {STATE}/policy {POLICY}"
-        expected = [
-            line.split(" ", 1) for line in policy.splitlines() if line[0] != "#"
-        ]
-        verify = "\n".join(
-            f"/usr/sbin/sshd -T | grep -qxF '{key.lower()} {value}' "
-            f"|| restore 'Another SSH setting overrides {key}.'"
-            for key, value in expected
+        # An earlier drop-in wins in OpenSSH, so check what is really in effect.
+        verify = "".join(
+            f"/usr/sbin/sshd -T | grep -qixF '{key} {value}' "
+            f"|| restore 'Another SSH setting overrides {key}.'\n"
+            for key, value in (
+                line.split(" ", 1) for line in policy.splitlines() if line[0] != "#"
+            )
         )
     return (
-        CHANGE.replace("@SECONDS@", str(seconds))
-        .replace("@STAGE@", stage)
-        .replace("@INSTALL@", install)
-        .replace("@VERIFY@", verify)
+        f"{_arm(POLICY_ROLLBACK, stage, seconds)}"
+        f"{install} || restore 'The policy file could not be changed.'\n"
+        "/usr/sbin/sshd -t || restore 'OpenSSH rejected the configuration.'\n"
+        f"{verify}"
+        "systemctl reload ssh.service || restore 'OpenSSH could not be reloaded.'\n"
     )
 
 
 def _undo(node: Node, seconds: int) -> str:
-    """Return to the previous policy, with or without access to the node."""
+    """Return to the previous state, with or without access to the node."""
     if node.run(RESTORE).returncode == 0:
-        return "The previous policy is active again."
+        return "The previous state is active again."
     click.echo(
         f"  No access. Waiting up to {seconds}s for the node to restore itself …"
     )
     deadline = time.monotonic() + seconds + 30
     while time.monotonic() < deadline:
         if _ssh([*node.command(), "true"]).returncode == 0:
-            return "The node restored its previous policy."
+            return "The node restored its previous state."
         time.sleep(3)
     return "The node is still unreachable. Use the provider console."
 
 
-def _change(node: Node, state: State, policy: str | None, seconds: int) -> None:
+def _prove(node: Node, state: State, script: str, check: str, seconds: int) -> None:
+    """Run an armed change and keep it only after fresh logins."""
     click.echo(f"\n{node.name}: changing SSH, automatic rollback in {seconds}s …")
-    result = node.run(_change_script(policy, seconds))
+    result = node.run(script)
     if result.returncode and result.returncode != 255:
         raise click.ClickException(f"{node.name}: not changed. {result.stderr.strip()}")
     problem = _login_problem(node, state.hybrid)
@@ -282,12 +320,19 @@ def _change(node: Node, state: State, policy: str | None, seconds: int) -> None:
         problem = problem or "The connection was lost during the change."
     if problem:
         raise click.ClickException(f"{node.name}: {problem}\n{_undo(node, seconds)}")
-    if node.run(CONFIRM).returncode:
+    if node.run(CONFIRM.replace("@CHECK@", check)).returncode:
         raise click.ClickException(
             f"{node.name}: the change could not be confirmed in time. "
             f"{_undo(node, seconds)}"
         )
     click.echo("  ✓ Fresh operator and deploy key logins work. Change kept.")
+
+
+def _change_policy(node: Node, state: State, policy: str | None, seconds: int) -> None:
+    check = (
+        f"[ ! -e {POLICY} ]" if policy is None else f"cmp -s {STATE}/policy {POLICY}"
+    )
+    _prove(node, state, _policy_script(policy, seconds), check, seconds)
 
 
 def _blocker(state: State, problem: str | None) -> str | None:
@@ -371,6 +416,15 @@ def _survey(nodes: list[Node]) -> list[tuple[Node, State, str | None]]:
     return surveyed
 
 
+def _ready(nodes: list[Node]) -> list[tuple[Node, State]]:
+    """Survey every node and stop before any change if one is not safe to change."""
+    surveyed = _survey(nodes)
+    for node, state, problem in surveyed:
+        if blocker := _blocker(state, problem):
+            raise click.ClickException(f"{node.name}: {blocker}. Nothing was changed.")
+    return [(node, state) for node, state, _ in surveyed]
+
+
 @click.group("ssh")
 def ssh():
     """Inspect and harden SSH access to the project's servers."""
@@ -383,9 +437,13 @@ def _project_options(command):
         default="production",
         show_default=True,
     )(command)
-    return click.option("--working-directory", default="deployment", show_default=True)(
-        command
-    )
+    return click.option(
+        "--working-directory",
+        type=click.Path(exists=True, file_okay=False),
+        default="deployment",
+        show_default=True,
+        help="The project's deployment directory",
+    )(command)
 
 
 @ssh.command("status")
@@ -422,15 +480,10 @@ def harden(
     restores its previous policy by itself. Existing keys stay valid.
     """
     with _nodes(working_directory, environment) as nodes:
-        surveyed = _survey(nodes)
-        for node, state, problem in surveyed:
-            if blocker := _blocker(state, problem):
-                raise click.ClickException(
-                    f"{node.name}: {blocker}. Nothing was changed."
-                )
+        ready = _ready(nodes)
         changes = [
             (node, state, None if revert else _policy(state))
-            for node, state, _ in surveyed
+            for node, state in ready
             if _differs(state, revert)
         ]
         if not changes:
@@ -442,4 +495,4 @@ def harden(
             click.echo("Preview only. Apply with --execute.")
             return
         for node, state, policy in changes:
-            _change(node, state, policy, rollback_seconds)
+            _change_policy(node, state, policy, rollback_seconds)
