@@ -18,10 +18,15 @@ from . import _output as ui
 from . import config
 
 ORDER_LINK = 'a[href="/orders"], a[href="/orders/"], a[href="/order.php"]'
-DOMAIN_PRODUCT = '#domain a[href="/orders/domain_registration"]'
+# KonsoleH's "Domains" section is a heading (#domain), not the product's container.
+DOMAIN_REGISTRATION_PATH = "/orders/domain_registration"
+DOMAIN_PRODUCT = f'a[href="{DOMAIN_REGISTRATION_PATH}"]'
 ORDER_PAGE = f"form#orderform, {DOMAIN_PRODUCT}"
 DOMAIN_FORM = "form#domain_lookup_form"
 DOMAIN_INPUT = "#domain_name_without_tld, #search_domain"
+# KonsoleH's web component behind the domain form and its name-check request.
+DOMAIN_SELECTION = "kh-domain-selection"
+DOMAIN_CHECK = "func=convertToPunycode"
 
 
 class HetznerKonsoleHAutomation:
@@ -468,21 +473,21 @@ class HetznerKonsoleHAutomation:
 
         KonsoleH addresses domains by an internal number (``D0123456789``) that
         every per-domain URL is built from. The overview links carry it as
-        ``?domain_number=…``, so read it there instead of guessing a path.
+        ``/domain_registrations/<number>`` (formerly ``?domain_number=…``), so read
+        it there instead of guessing a path.
         """
         try:
             await self.page.goto(
                 f"{config.KONSOLEH_BASE_URL}/", wait_until="networkidle"
             )
             number = await self.page.evaluate(
-                """(domain) => {
+                r"""(domain) => {
+                    const number = /(?:domain_number=|\/domain_registrations\/)(D\d+)/;
                     const link = [...document.querySelectorAll('a')].find(
-                        a => (a.textContent || '').trim() === domain
-                             && (a.getAttribute('href') || '').includes('domain_number=')
+                        a => (a.textContent || '').trim().toLowerCase() === domain.toLowerCase()
+                             && number.test(a.getAttribute('href') || '')
                     );
-                    if (!link) return null;
-                    const match = link.getAttribute('href').match(/domain_number=([^&]+)/);
-                    return match ? match[1] : null;
+                    return link ? link.getAttribute('href').match(number)[1] : null;
                 }""",
                 domain,
             )
@@ -573,9 +578,13 @@ class HetznerKonsoleHAutomation:
         return True
 
     async def _open_domain_registration_form(self) -> None:
-        """Open KonsoleH's domain registration step via its own form submit."""
+        """Open KonsoleH's domain registration form, directly or via the order page."""
         if await self.page.locator(DOMAIN_FORM).count():
             return
+        await self._open_konsoleh(config.KONSOLEH_BASE_URL + DOMAIN_REGISTRATION_PATH)
+        if await self._wait_for_control(DOMAIN_FORM):
+            return
+        await self._open_konsoleh(config.KONSOLEH_ORDER_URL)
         await self._ensure_order_page()
         domain_product = self.page.locator(DOMAIN_PRODUCT).first
         if await domain_product.count():
@@ -626,49 +635,61 @@ class HetznerKonsoleHAutomation:
     async def _fill_domain_step_three(
         self, domain_name: str, tld: str, nameservers: list[str] | None = None
     ) -> None:
-        """Fill KonsoleH's actual step-3 domain form and continue."""
+        """Fill KonsoleH's domain form, wait for its validation, then continue."""
         nameservers = nameservers or config.HETZNER_NAMESERVERS
-        await self.page.wait_for_selector("#domain_lookup_form", timeout=8000)
-        transfer_no = self.page.locator("#transfer_no").first
-        await transfer_no.click(timeout=5000)
+        await self.page.wait_for_selector(DOMAIN_FORM, timeout=8000)
+        await self.page.locator("#transfer_no").first.click(timeout=5000)
+        tld_select = self.page.locator("#tld_select").first
+        await tld_select.select_option(value=tld, timeout=5000)
+        await tld_select.dispatch_event("change")
+        await self._fill_order_nameservers(nameservers)
+        # The domain name goes last: leaving the field starts KonsoleH's
+        # asynchronous name check, which disables "Weiter" until it answers.
+        await self._enter_domain_name(domain_name)
+        await self._wait_for_next_button()
+        await self._submit_domain_form()
 
+    async def _enter_domain_name(self, domain_name: str) -> None:
         domain_input = self.page.locator(DOMAIN_INPUT).first
         await domain_input.click(timeout=5000)
         await domain_input.fill("")
         await domain_input.type(domain_name, delay=60)
-        await domain_input.dispatch_event("input")
-        await domain_input.dispatch_event("change")
+        if not await self.page.locator(DOMAIN_SELECTION).count():
+            await domain_input.dispatch_event("change")
+            return
+        # Blurring fires the browser's own single "change"; wait for its check.
+        async with self.page.expect_response(
+            lambda response: DOMAIN_CHECK in response.url, timeout=15000
+        ):
+            await domain_input.evaluate("element => element.blur()")
 
-        tld_select = self.page.locator("#tld_select").first
-        await tld_select.select_option(value=tld, timeout=5000)
-        await tld_select.dispatch_event("change")
-
-        await self._fill_order_nameservers(nameservers)
-
-        await self.page.evaluate(
-            """
-            () => {
-                if (typeof splitDomainParts === 'function') splitDomainParts();
-                if (typeof validateDomainName === 'function') validateDomainName();
-                if (typeof toggleNextButton === 'function') toggleNextButton();
-                if (typeof showErrors === 'function') showErrors();
-            }
-            """
-        )
-
+    async def _wait_for_next_button(self) -> None:
         await self.page.wait_for_function(
             """
             () => {
                 const btn = document.querySelector('#next_button');
                 const domain = document.querySelector('#domain_name_without_tld, #search_domain');
                 const tld = document.querySelector('#tld_select');
-                return !!btn && !!domain && !!tld && domain.value.trim().length > 0 && tld.value.trim().length > 0 && !btn.disabled;
+                return !!btn && !!domain && !!tld && !btn.disabled
+                    && domain.value.trim().length > 0 && tld.value.trim().length > 0
+                    && !domain.classList.contains('alert-danger');
             }
             """,
-            timeout=8000,
+            timeout=15000,
         )
 
-        await self.page.locator("#next_button").first.click(timeout=5000)
+    async def _submit_domain_form(self) -> None:
+        """Click "Weiter" and require KonsoleH to leave the domain form."""
+        try:
+            async with self.page.expect_navigation(wait_until="commit", timeout=15000):
+                await self.page.locator("#next_button").first.click(timeout=5000)
+        except playwright_error():
+            errors = await self.page.locator("#errorList").all_inner_texts()
+            detail = " ".join(text.strip() for text in errors if text.strip())
+            raise click.ClickException(
+                "KonsoleH did not accept the domain form"
+                + (f": {detail}" if detail else ".")
+            ) from None
 
     async def _fill_order_nameservers(self, nameservers: list[str]) -> None:
         modern = self.page.locator("#custom_nameservers")
