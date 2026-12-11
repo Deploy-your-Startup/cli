@@ -12,7 +12,7 @@ import click
 import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "3521d7cde74e29f9d3d880e8a4780843bee0f450"
+REVISION = "e7824d21aa22aa2b1a095eae6af0b93d4e84cb3b"
 PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
 LOCAL_URL = "http://127.0.0.1:8787"
 
