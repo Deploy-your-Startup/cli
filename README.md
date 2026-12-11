@@ -1035,3 +1035,9 @@ Local-only setup uses Copier as described in the template README; bootstrap
 provisions and deploys. Shared roles, Vault and namespace configuration follow
 the other full-stack templates. Public launch still requires reviewed access
 control, operator/privacy details, backups and verification.
+
+### Local Factory app pilot
+
+For GitHub accounts with access to the private Factory app, guided onboarding starts the pinned application using Docker Compose. Select your existing Factory folder to import its startup repositories. Each repository is linked to a sidebar Factory. Repeat onboarding to add new startups.
+
+GitHub authorizes repository access per owner. The setup opens the fine-grained token form and accepts the token through a hidden terminal prompt. The application stores it as a Windmill secret. The model dialog offers Claude via Anthropic, OpenAI, OpenRouter, Ollama, custom compatible endpoints, and ChatGPT via Codex. You can keep an existing connection.

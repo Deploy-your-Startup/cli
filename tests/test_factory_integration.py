@@ -893,3 +893,28 @@ def test_existing_factory_without_git_is_versioned_after_confirmation(
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "owner-notes.md" in git(destination, "ls-files").stdout.split()
     assert log(remote) == log(destination)
+
+
+def test_onboard_existing_hub_checks_pilot_before_creating_a_startup(tmp_path):
+    # GIVEN an existing portfolio and a GitHub access check that fails transiently.
+    hub = tmp_path / "hub"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    registry = "projects: [{name: demo, repo: 'git@github.com:example/demo.git'}]\n"
+    (hub / "projects.yaml").write_text(registry)
+    gh = tmp_path / "gh"
+    gh.write_text("#!/bin/sh\necho 'service unavailable' >&2\nexit 1\n")
+    gh.chmod(0o755)
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\nexit 1\n")
+    docker.chmod(0o755)
+    # WHEN a user accepts the current hub as the installer's default.
+    result = cli(hub, "factory", "onboard", answers="\n", env={"PATH": str(tmp_path)})
+    # THEN a transient failure is actionable and does not create another startup.
+    assert result.returncode == 1
+    assert "Could not check Factory app access" in result.stderr
+    assert (hub / "projects.yaml").read_text() == registry
+    assert not (hub / "projects").exists()
