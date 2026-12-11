@@ -37,6 +37,7 @@ def main():
         gh.write_text(
             '#!/bin/sh\ncase "$*" in\n'
             "  *--version*) echo 'gh identity boundary' ;;\n"
+            "  *api*repos/Deploy-your-Startup/startup-factory*) echo 'HTTP 404' >&2; exit 1 ;;\n"
             "  *api*user*@tsv*) printf '42\\texample-owner\\n' ;;\n"
             "  *api*user*) echo example-owner ;;\n"
             "  repo\\ view*) exit 1 ;;\n"
@@ -49,6 +50,10 @@ def main():
             "  *) echo 'Unexpected GitHub mutation' >&2; exit 99 ;;\nesac\n"
         )
         gh.chmod(0o755)
+        # This scenario exercises a fresh Mac with no pilot installation.
+        docker = binaries / "docker"
+        docker.write_text("#!/bin/sh\nexit 1\n")
+        docker.chmod(0o755)
         # Nested Factory setup scripts must use this candidate, too.
         startup = binaries / "startup"
         startup.write_text(

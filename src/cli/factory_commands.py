@@ -12,6 +12,7 @@ from pathlib import Path
 import click
 import yaml
 
+from cli import factory_app
 from cli import wizard_output as ui
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
@@ -144,6 +145,7 @@ def register_project(project: Path) -> None:
             raise click.ClickException(
                 f"Factory project {project.name} already points at another repository; review projects.yaml."
             )
+        factory_app.sync_registered(root)
         return
     # Replace only the YAML list span, keeping surrounding owner comments and tooling intact.
     document = yaml.compose(text)
@@ -182,6 +184,7 @@ def register_project(project: Path) -> None:
         pending.unlink(missing_ok=True)
     ui.success(f"Registered {project.name} in {path}.")
     commit_registration(root, project.name)
+    factory_app.sync_registered(root)
 
 
 def resolve_source(source: str) -> str:
@@ -376,7 +379,7 @@ def onboard(
     version: str | None,
     resume: bool,
 ):
-    """Set up your Factory, then guide you through your first startup."""
+    """Set up your Factory and open the local app for pilot accounts."""
     if resume:
         project_dir, source, version, _state = resume_plan(
             project_dir, source, version, True
@@ -386,7 +389,7 @@ def onboard(
     if project_dir is None:
         # Suggest a free folder and ask again instead of ending onboarding when
         # the chosen folder already holds something else.
-        default = suggested_destination(source)
+        default = factory_in_directory(Path.cwd()) or suggested_destination(source)
         while True:
             project_dir = Path(
                 ui.text_input(
@@ -399,12 +402,26 @@ def onboard(
             if not problem:
                 break
             ui.error(f"{problem} Choose another folder.")
+    existing = project_dir.expanduser().resolve()
+    if (
+        source == FACTORY_TEMPLATE
+        and is_factory(existing)
+        and (existing / "projects.yaml").is_file()
+        and not destination_problem(existing, source)
+    ):
+        registry_document(existing)
+        if factory_app.available():
+            factory_app.launch(existing)
+            return
     try:
         destination = initialize_factory(
             project_dir, source, version, True, show_next_steps=False, github=True
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         raise click.ClickException(str(exc)) from exc
+    if source == FACTORY_TEMPLATE and factory_app.available():
+        factory_app.launch(destination)
+        return
     ui.info("Factory ready. Now your first startup:")
     from cli.startup import bootstrap
 
