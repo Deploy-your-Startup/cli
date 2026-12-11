@@ -1,5 +1,6 @@
 """Start the pinned private Factory pilot for GitHub accounts with access."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -13,7 +14,7 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "243c60368786f7dc4e50e0f5d92d54bccf34594c"
+REVISION = "e88370ef109681948e2e0eb4bbf834f31672ed39"
 PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
 LOCAL_URL = "http://127.0.0.1:8787"
 
@@ -136,6 +137,81 @@ def playbook(hub: Path, root: Path) -> Path:
     return target
 
 
+def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None:
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "--no-project",
+            "--python",
+            "3.12",
+            "--with-requirements",
+            "requirements.txt",
+            "scripts/onboard-portfolio.py",
+            "--hub",
+            str(hub),
+            "--playbook",
+            str(playbook(hub, root)),
+            *options,
+        ],
+        cwd=root,
+        check=True,
+    )
+
+
+def sync_registered(hub: Path) -> None:
+    hub = hub.resolve()
+    key = hashlib.sha256(str(hub).encode()).hexdigest()
+    binding = Path.home() / ".local/share/startup/factory-bindings" / f"{key}.json"
+    if not binding.exists():
+        return
+    try:
+        config = json.loads(binding.read_text())
+        root = Path(config["checkout"])
+        port = config["port"]
+        if (
+            config["hub"] != str(hub)
+            or not isinstance(port, int)
+            or not 1 <= port <= 65535
+        ):
+            raise ValueError("Invalid local Factory binding")
+        head = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        if head != REVISION:
+            raise ValueError("The connected Hub version differs from this CLI's pin")
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "diff",
+                "--quiet",
+                "HEAD",
+                "--",
+                "scripts",
+                "windmill_factory",
+                "pilot",
+                "requirements.txt",
+            ],
+            check=True,
+        )
+        options = ("--port", str(port))
+        if config["local_checkouts"]:
+            options += ("--local-checkouts",)
+        sync_portfolio(hub, root, options)
+    except (
+        OSError,
+        KeyError,
+        TypeError,
+        ValueError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        raise click.ClickException(
+            f"Saved the portfolio entry, but Hub onboarding failed. Check the connected Hub and retry startup factory register. {exc}"
+        ) from exc
+
+
 def launch(hub: Path) -> None:
     try:
         root = checkout()
@@ -149,24 +225,7 @@ def launch(hub: Path) -> None:
         subprocess.run(
             [sys.executable, "scripts/start-compose.py"], cwd=root, env=env, check=True
         )
-        subprocess.run(
-            [
-                "uv",
-                "run",
-                "--no-project",
-                "--python",
-                "3.12",
-                "--with-requirements",
-                "requirements.txt",
-                "scripts/onboard-portfolio.py",
-                "--hub",
-                str(hub),
-                "--playbook",
-                str(playbook(hub, root)),
-            ],
-            cwd=root,
-            check=True,
-        )
+        sync_portfolio(hub, root)
     except (OSError, subprocess.CalledProcessError) as exc:
         raise click.ClickException(
             "Local Factory setup failed. Check Docker, GitHub access and the error above, then repeat onboarding."

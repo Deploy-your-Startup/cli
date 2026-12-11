@@ -1,5 +1,7 @@
 """Real CLI, Copier and Git lifecycle; no account or infrastructure mutations."""
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -918,3 +920,54 @@ def test_onboard_existing_hub_checks_pilot_before_creating_a_startup(tmp_path):
     assert "Could not check Factory app access" in result.stderr
     assert (hub / "projects.yaml").read_text() == registry
     assert not (hub / "projects").exists()
+
+
+def test_register_retries_hub_connection_after_registry_is_saved(
+    workspace, tmp_path, monkeypatch
+):
+    from click.testing import CliRunner
+
+    from cli import factory_app
+    from cli.startup import cli as entrypoint
+
+    assert initialize(workspace).returncode == 0
+    source, hub = workspace
+    project = project_in(hub)
+    bindings = Path.home() / ".local/share/startup/factory-bindings"
+    bindings.mkdir(parents=True)
+    key = hashlib.sha256(str(hub.resolve()).encode()).hexdigest()
+    (bindings / f"{key}.json").write_text(
+        json.dumps(
+            {
+                "hub": str(hub.resolve()),
+                "checkout": str(source),
+                "port": 8788,
+                "local_checkouts": True,
+            }
+        )
+    )
+    monkeypatch.setattr(
+        factory_app, "REVISION", git(source, "rev-parse", "HEAD").stdout.strip()
+    )
+    calls = []
+
+    def sync(bound_hub, checkout, options):
+        assert (
+            yaml.safe_load((bound_hub / "projects.yaml").read_text())["projects"][0][
+                "name"
+            ]
+            == project.name
+        )
+        calls.append((checkout, options))
+        if len(calls) == 1:
+            raise OSError("Hub offline")
+
+    monkeypatch.setattr(factory_app, "sync_portfolio", sync)
+    args = ["factory", "register", str(project)]
+    failed = CliRunner().invoke(entrypoint, args)
+    assert failed.exit_code != 0 and "Hub onboarding failed" in failed.output
+    saved = (hub / "projects.yaml").read_bytes()
+    retry = CliRunner().invoke(entrypoint, args)
+    assert retry.exit_code == 0, retry.output
+    assert (hub / "projects.yaml").read_bytes() == saved
+    assert calls == [(source, ("--port", "8788", "--local-checkouts"))] * 2

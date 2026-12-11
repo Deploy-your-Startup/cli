@@ -145,6 +145,7 @@ def register_project(project: Path) -> None:
             raise click.ClickException(
                 f"Factory project {project.name} already points at another repository; review projects.yaml."
             )
+        factory_app.sync_registered(root)
         return
     # Replace only the YAML list span, keeping surrounding owner comments and tooling intact.
     document = yaml.compose(text)
@@ -183,6 +184,7 @@ def register_project(project: Path) -> None:
         pending.unlink(missing_ok=True)
     ui.success(f"Registered {project.name} in {path}.")
     commit_registration(root, project.name)
+    factory_app.sync_registered(root)
 
 
 def resolve_source(source: str) -> str:
