@@ -14,7 +14,7 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "e88370ef109681948e2e0eb4bbf834f31672ed39"
+REVISION = "ad4081800cd3a3eea2aa621300b6d45c92163de3"
 PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
 LOCAL_URL = "http://127.0.0.1:8787"
 
