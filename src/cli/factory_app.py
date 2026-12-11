@@ -11,8 +11,9 @@ from pathlib import Path
 import click
 import yaml
 
-REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "7de975745278d9545b88d2bc6bbb4ba1bbfb760c"
+REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
+LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
+REVISION = "243c60368786f7dc4e50e0f5d92d54bccf34594c"
 PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
 LOCAL_URL = "http://127.0.0.1:8787"
 
@@ -46,12 +47,12 @@ def running_checkout() -> Path | None:
         capture_output=True,
         text=True,
     )
-    if (
-        remote.stdout.strip()
-        .replace("git@github.com:", "https://github.com/")
-        .removesuffix(".git")
-        != "https://github.com/" + REPOSITORY
-    ):
+    if remote.stdout.strip().replace(
+        "git@github.com:", "https://github.com/"
+    ).removesuffix(".git") not in {
+        f"https://github.com/{REPOSITORY}",
+        f"https://github.com/{LEGACY_REPOSITORY}",
+    }:
         raise click.ClickException(
             "A different local installation already owns the startup-factory Compose project."
         )
