@@ -14,7 +14,7 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "4e0d3970bca4ffd03476c8b1dd9bf8ced71656a3"
+REVISION = "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c"
 # Only this previously pinned revision can be upgraded in place.
 SOURCE_BUILD_REVISION = "4ad95de327f1506a18bd1c229a774967b1a9562b"
 UPGRADE_HINT = (
