@@ -1038,7 +1038,9 @@ control, operator/privacy details, backups and verification.
 
 ### Local Factory app pilot
 
-For GitHub accounts with access to the private Factory app, guided onboarding starts the pinned application using Docker Compose. Select your existing Factory folder to import its startup repositories. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
+Guided onboarding starts the [Startup Factory Hub](https://github.com/Deploy-your-Startup/startup-factory-hub) using Docker Compose. Select your existing Factory folder to import its startup repositories. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
+
+New application templates include `startup-interface.yaml` for the commands and documents the startup offers, and `factory.yaml` for its station settings. The portfolio's own `factory.yaml` supplies shared defaults. Onboard again after changing those defaults. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md) before the first run.
 
 From the portfolio folder, register a startup already cloned under `projects/startups`:
 

@@ -1,4 +1,4 @@
-"""Start the pinned private Factory pilot for GitHub accounts with access."""
+"""Start the pinned Startup Factory Hub with the selected portfolio."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "9d83f886986ca4fea6782fbacb98d895c192e4ef"
+REVISION = "4e0d3970bca4ffd03476c8b1dd9bf8ced71656a3"
 LOCAL_URL = "http://127.0.0.1:8787"
 
 
