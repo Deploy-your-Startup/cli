@@ -985,3 +985,113 @@ def test_register_retries_hub_connection_after_registry_is_saved(
         "8788",
         "--local-checkouts",
     ]
+
+    # A different revision still fails before any Hub commands can run.
+    git(
+        source,
+        "-c",
+        "user.name=Factory tests",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "Unreviewed Hub",
+    )
+    unknown = CliRunner().invoke(entrypoint, args)
+    assert unknown.exit_code != 0
+    assert "Hub version differs" in unknown.output
+    assert len(log.read_text().splitlines()) == 2
+
+
+def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from cli import factory_app
+    from cli.startup import cli as entrypoint
+
+    # GIVEN a portfolio, its previous Hub and a local stand-in for the public remote.
+    hub = tmp_path / "Factory"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    (hub / "projects.yaml").write_text("projects: []\ntooling: []\n")
+    (hub / "factory.yaml").write_text("extends: hub\n")
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    git(remote, "init", "-b", "main")
+    git(remote, "config", "user.name", "Factory test")
+    git(remote, "config", "user.email", "test@example.invalid")
+    (remote / ".gitignore").write_text(".local/\n")
+    (remote / "README.md").write_text("previous")
+    git(remote, "add", ".")
+    git(remote, "commit", "-m", "previous")
+    previous = git(remote, "rev-parse", "HEAD").stdout.strip()
+    root = Path.home() / ".local/share/startup/factory-app"
+    git(tmp_path, "clone", str(remote), str(root))
+    git(
+        root,
+        "remote",
+        "set-url",
+        "origin",
+        f"git@github.com:{factory_app.REPOSITORY}.git",
+    )
+    git(
+        root,
+        "config",
+        f"url.{remote}.insteadOf",
+        f"https://github.com/{factory_app.REPOSITORY}.git",
+    )
+    (remote / "README.md").write_text("current")
+    (remote / "scripts").mkdir()
+    # Stop at the external app boundary before any Docker services are started.
+    (remote / "scripts/start-compose.py").write_text(
+        "from pathlib import Path\nPath('.local/started').touch()\nraise SystemExit(1)\n"
+    )
+    git(remote, "add", ".")
+    git(remote, "commit", "-m", "current")
+    current = git(remote, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(factory_app, "SOURCE_BUILD_REVISION", previous)
+    monkeypatch.setattr(factory_app, "REVISION", current)
+    for name, status in (("gh", 0), ("docker", 1)):
+        tool = tmp_path / name
+        tool.write_text(f"#!/bin/sh\nexit {status}\n")
+        tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    data = root / ".local/compose"
+    data.mkdir(parents=True)
+    (data / "owner-data").write_text("saved")
+    binding = root / ".local/onboard-hub.json"
+    binding.write_text(json.dumps(str(hub.resolve())))
+    args = ["factory", "onboard", "--project-dir", str(hub)]
+    runner = CliRunner()
+
+    # WHEN an existing owner runs normal onboarding THEN the upgrade is opt-in.
+    result = runner.invoke(entrypoint, args)
+    assert result.exit_code != 0 and "--upgrade-hub" in result.output
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == previous
+    args.append("--upgrade-hub")
+    binding.write_text(json.dumps(str(tmp_path / "other")))
+    assert "different portfolio" in runner.invoke(entrypoint, args).output
+    binding.write_text(json.dumps(str(hub.resolve())))
+    for name in ("README.md", "untracked.txt"):
+        file = root / name
+        file.write_text("owner edits")
+        result = runner.invoke(entrypoint, args)
+        assert result.exit_code != 0 and "local changes" in result.output
+        assert file.read_text() == "owner edits"
+        if name == "README.md":
+            file.write_text("previous")
+        else:
+            file.unlink()
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == previous
+
+    # WHEN explicitly upgraded THEN the exact pin runs, with data intact even if startup fails.
+    result = runner.invoke(entrypoint, args)
+    assert "Local Factory setup failed" in result.output
+    assert (root / ".local/started").exists()
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == current
+    assert (data / "owner-data").read_text() == "saved"
+    assert json.loads(binding.read_text()) == str(hub.resolve())
