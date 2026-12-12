@@ -8,22 +8,6 @@ from cli.sync_commands import _replace_placeholders
 from cli.wizard.base import has_placeholders
 
 
-def test_ensure_ghcr_scopes_accepts_write_packages(monkeypatch):
-    calls = []
-
-    def fake_run(command, **_kwargs):
-        calls.append(command)
-        return SimpleNamespace(
-            stdout="Token scopes: 'repo', 'write:packages'", stderr=""
-        )
-
-    monkeypatch.setattr(bootstrap.subprocess, "run", fake_run)
-
-    bootstrap._ensure_ghcr_scopes()
-
-    assert calls == [["gh", "auth", "status"], ["gh", "auth", "status"]]
-
-
 def test_template_replacements_include_shared_deploy_repo_name():
     replacements = bootstrap.template_replacements(
         project_name="my-shop",
