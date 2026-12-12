@@ -1003,8 +1003,16 @@ def test_register_retries_hub_connection_after_registry_is_saved(
     assert "Hub version differs" in unknown.output
     assert len(log.read_text().splitlines()) == 2
 
+    # A recognized older pin suggests explicit onboarding without running the Hub.
+    installed = git(source, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(factory_app, "UPGRADE_FROM", {installed})
+    outdated = CliRunner().invoke(entrypoint, args)
+    assert outdated.exit_code != 0 and "--upgrade-hub" in outdated.output
+    assert len(log.read_text().splitlines()) == 2
 
-def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
+
+@pytest.mark.parametrize("installed", ["older", "previous", "unknown", "diverged"])
+def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch, installed):
     from click.testing import CliRunner
 
     from cli import factory_app
@@ -1027,10 +1035,19 @@ def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
     (remote / ".gitignore").write_text(".local/\n")
     (remote / "README.md").write_text("previous")
     git(remote, "add", ".")
-    git(remote, "commit", "-m", "previous")
+    git(remote, "commit", "-m", "older")
+    older = git(remote, "rev-parse", "HEAD").stdout.strip()
+    git(remote, "commit", "--allow-empty", "-m", "unknown")
+    unknown = git(remote, "rev-parse", "HEAD").stdout.strip()
+    git(remote, "commit", "--allow-empty", "-m", "previous")
     previous = git(remote, "rev-parse", "HEAD").stdout.strip()
     root = Path.home() / ".local/share/startup/factory-app"
     git(tmp_path, "clone", str(remote), str(root))
+    head = {"older": older, "unknown": unknown}.get(installed, previous)
+    git(root, "checkout", "--detach", head)
+    if installed == "diverged":
+        # Only the older pin is an ancestor of this target, not the installed pin.
+        git(remote, "checkout", "--detach", older)
     git(
         root,
         "remote",
@@ -1053,7 +1070,7 @@ def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
     git(remote, "add", ".")
     git(remote, "commit", "-m", "current")
     current = git(remote, "rev-parse", "HEAD").stdout.strip()
-    monkeypatch.setattr(factory_app, "SOURCE_BUILD_REVISION", previous)
+    monkeypatch.setattr(factory_app, "UPGRADE_FROM", {older, previous})
     monkeypatch.setattr(factory_app, "REVISION", current)
     for name, status in (("gh", 0), ("docker", 1)):
         tool = tmp_path / name
@@ -1068,10 +1085,18 @@ def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
     args = ["factory", "onboard", "--project-dir", str(hub)]
     runner = CliRunner()
 
+    # WHEN a clean but unrecognized ancestor is present THEN even opt-in stops.
+    if installed == "unknown":
+        result = runner.invoke(entrypoint, [*args, "--upgrade-hub"])
+        assert result.exit_code != 0 and "Existing files preserved" in result.output
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+        assert not (root / ".local/started").exists()
+        return
+
     # WHEN an existing owner runs normal onboarding THEN the upgrade is opt-in.
     result = runner.invoke(entrypoint, args)
     assert result.exit_code != 0 and "--upgrade-hub" in result.output
-    assert git(root, "rev-parse", "HEAD").stdout.strip() == previous
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == head
     args.append("--upgrade-hub")
     binding.write_text(json.dumps(str(tmp_path / "other")))
     assert "different portfolio" in runner.invoke(entrypoint, args).output
@@ -1086,12 +1111,17 @@ def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch):
             file.write_text("previous")
         else:
             file.unlink()
-    assert git(root, "rev-parse", "HEAD").stdout.strip() == previous
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == head
 
-    # WHEN explicitly upgraded THEN the exact pin runs, with data intact even if startup fails.
+    # WHEN explicitly upgraded THEN only a descendant may run, preserving owner data.
     result = runner.invoke(entrypoint, args)
     assert "Local Factory setup failed" in result.output
-    assert (root / ".local/started").exists()
-    assert git(root, "rev-parse", "HEAD").stdout.strip() == current
+    assert git(root, "cat-file", "-t", current).stdout.strip() == "commit"
+    if installed == "diverged":
+        assert not (root / ".local/started").exists()
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+    else:
+        assert (root / ".local/started").exists()
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == current
     assert (data / "owner-data").read_text() == "saved"
     assert json.loads(binding.read_text()) == str(hub.resolve())
