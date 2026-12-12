@@ -21,7 +21,7 @@ from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
 FACTORY_TEMPLATE = "https://github.com/Deploy-your-Startup/startup-factory-template.git"
-FACTORY_VERSION = "80e7fea9914293dab72b81aacb4449d2d876a799"
+FACTORY_VERSION = "v0.1.40"
 MARKER = ".startup-factory.yml"
 
 
