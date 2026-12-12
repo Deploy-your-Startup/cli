@@ -1036,9 +1036,31 @@ provisions and deploys. Shared roles, Vault and namespace configuration follow
 the other full-stack templates. Public launch still requires reviewed access
 control, operator/privacy details, backups and verification.
 
-### Local Factory app pilot
+### Local Startup Factory Hub
 
-For GitHub accounts with access to the private Factory app, guided onboarding starts the pinned application using Docker Compose. Select your existing Factory folder to import its startup repositories. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
+Start Docker with Compose and run `startup factory onboard`. On a fresh
+installation Docker downloads the public [Windmill OSS image](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/main/WINDMILL-SOURCE.md)
+for your processor. It builds the worker environment locally. Once the
+[Hub](http://127.0.0.1:8787) opens, choose a model provider.
+
+To upgrade the previous release, finish active jobs, update the CLI and run
+`startup factory onboard --upgrade-hub` from your existing Factory folder.
+Select the same folder. The CLI checks the repository and revision, preserves
+local changes by stopping if the checkout is dirty, and restarts the Hub
+using its existing data directory and database volume. Other revisions
+require manual review.
+
+New application templates include `startup-interface.yaml` for the commands
+and documents a startup provides and `factory.yaml` for station settings.
+The portfolio's `factory.yaml` supplies shared defaults. Onboard again after
+changing those defaults. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md)
+before the first run.
+
+In the Factory designer, open **Linie bearbeiten** to preview a split build or
+add a second reviewer. Save to apply the line to future orders in that Factory.
+Orders already running retain their original settings. The owner approves
+the plan before implementation. Checks and at least one review are required
+before handoff.
 
 From the portfolio folder, register a startup already cloned under `projects/startups`:
 
