@@ -539,6 +539,66 @@ For reviewing an unpublished shared deployment branch, use
 `deploy_ref`. The generated workflows and initial local shared-role checkout use that ref;
 an explicit local role pin remains authoritative.
 
+### SSH hardening
+
+`startup ssh` allows only key logins and hybrid post-quantum key exchange on the
+project's servers. It needs no change to the project or its deployment release.
+
+```bash
+startup ssh status
+startup ssh harden
+startup ssh harden --execute
+```
+
+`status` and `harden` without `--execute` change nothing. Run them from the
+project root; for a shared cluster, from the owner's project. Before the change,
+your SSH access and the project's deploy key must both log in with a hybrid key
+exchange. Servers are then changed one at a time:
+
+1. The server schedules its own rollback (`--rollback-seconds`, 300 by default).
+2. The new policy is validated and loaded.
+3. Your access and the deploy key log in again over new connections.
+4. Only then is the rollback cancelled. If you lose the connection, the server
+   restores its previous policy without you.
+
+Repeating the command is safe. `startup ssh harden --revert --execute` removes
+the policy. Anyone who logs in with a password, or with an OpenSSH client older
+than 9.0, loses access, including people the command cannot check. Keep the
+provider console available and run a deployment afterwards. `harden` does not
+replace any keys.
+
+#### Login keys
+
+Give every computer its own key instead of copying a private key. Run the
+commands from a computer that already has access; all of them preview first.
+
+```bash
+startup ssh keys
+startup ssh add-key ~/Downloads/new-computer.pub --execute
+startup ssh rotate-ci --execute
+startup ssh remove-key SHA256:… --execute
+```
+
+`rotate-ci` installs and tests a new deploy key before it replaces
+`deployment/ci_ssh_key` in the vault. The previous key stays valid: commit, push
+and wait for a successful deployment before removing it. `remove-key` refuses a
+key that logged in during the last 24 hours (`--unused-hours`) and restores it
+automatically unless fresh logins succeed.
+
+Hybrid login keys combine ML-DSA with Ed25519. Servers, computers and the CI
+runner need OpenSSH 10.6; `startup ssh status` shows whether your servers are
+ready and whether their distribution offers it. Until then the commands refuse
+them. Once everything is ready:
+
+1. Create a key on each computer with `ssh-keygen -t mldsa44-ed25519`, install it
+   with `add-key` and log in with it.
+2. Run `startup ssh rotate-ci --type hybrid --runner-confirmed --execute`, commit,
+   push and deploy.
+3. Remove the previous keys with `remove-key`.
+
+Hybrid keys are not written to `group_vars/all.yml`, because that list is
+uploaded to the provider. Add them again after creating a server.
+
 ### Ubuntu LTS release upgrades
 
 `update-vms` updates packages within the installed Ubuntu release. Use

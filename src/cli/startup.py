@@ -23,6 +23,7 @@ from cli.factory_commands import factory
 from cli.preflight import doctor
 from cli.sentry_commands import sentry
 from cli.skill_commands import skills
+from cli.ssh_key_commands import ssh
 from cli.template_commands import template
 from cli.user_config_commands import config
 from cli.verification import verify
@@ -60,6 +61,7 @@ for command in (
     secrets,
     sentry,
     skills,
+    ssh,
     template,
     tunnel,
     update,
