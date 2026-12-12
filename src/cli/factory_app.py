@@ -14,9 +14,14 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c"
-# Only this previously pinned revision can be upgraded in place.
-SOURCE_BUILD_REVISION = "4ad95de327f1506a18bd1c229a774967b1a9562b"
+REVISION = "d4db51526170a2928513f4f7e743422affd944a1"
+# Only Hub revisions pinned by these CLI releases can be upgraded in place.
+UPGRADE_FROM = frozenset(
+    {
+        "4ad95de327f1506a18bd1c229a774967b1a9562b",  # v0.1.63
+        "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c",  # v0.1.64
+    }
+)
 UPGRADE_HINT = (
     "Run startup factory onboard --upgrade-hub from your existing Factory folder "
     "to upgrade the local Hub and keep its data."
@@ -84,7 +89,7 @@ def available() -> bool:
     return result.returncode == 0
 
 
-def upgrade_checkout(root: Path) -> None:
+def upgrade_checkout(root: Path, previous: str) -> None:
     verify_origin(root)
     if subprocess.check_output(
         ["git", "status", "--porcelain", "--untracked-files=all"], cwd=root
@@ -94,7 +99,7 @@ def upgrade_checkout(root: Path) -> None:
         )
     for args in (
         ["fetch", "--no-tags", f"https://github.com/{REPOSITORY}.git", REVISION],
-        ["merge-base", "--is-ancestor", SOURCE_BUILD_REVISION, REVISION],
+        ["merge-base", "--is-ancestor", previous, REVISION],
         ["checkout", "--no-overwrite-ignore", "--detach", REVISION],
     ):
         subprocess.run(["git", *args], cwd=root, check=True)
@@ -117,14 +122,14 @@ def checkout(hub: Path, *, upgrade: bool = False) -> Path:
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
     ).strip()
-    if head == SOURCE_BUILD_REVISION:
+    if head != REVISION:
+        if head not in UPGRADE_FROM:
+            raise click.ClickException(
+                f"Factory checkout {root} must be at {REVISION}. Existing files preserved."
+            )
         if not upgrade:
             raise click.ClickException(UPGRADE_HINT)
-        upgrade_checkout(root)
-    elif head != REVISION:
-        raise click.ClickException(
-            f"Factory checkout {root} must be at {REVISION}. Existing files preserved."
-        )
+        upgrade_checkout(root, head)
     return root.resolve()
 
 
@@ -197,9 +202,9 @@ def sync_registered(hub: Path) -> None:
         head = subprocess.check_output(
             ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
         ).strip()
-        if head == SOURCE_BUILD_REVISION:
-            raise ValueError(UPGRADE_HINT)
         if head != REVISION:
+            if head in UPGRADE_FROM:
+                raise ValueError(UPGRADE_HINT)
             raise ValueError("The connected Hub version differs from this CLI's pin")
         subprocess.run(
             [

@@ -1043,7 +1043,12 @@ installation Docker downloads the public [Windmill OSS image](https://github.com
 for your processor. It builds the worker environment locally. Once the
 [Hub](http://127.0.0.1:8787) opens, choose a model provider.
 
-To upgrade the previous release, finish active jobs, update the CLI and run
+In the Hub, choose **Gelände** to see all factories on one floor. Zoom with
+the mouse wheel or a pinch gesture, drag to move around, and press **0** to
+fit all factories. **Zum Board** returns to your custom arrangement.
+
+To upgrade from either of the two previous CLI releases, finish active jobs,
+update the CLI and run
 `startup factory onboard --upgrade-hub` from your existing Factory folder.
 Select the same folder. The CLI checks the repository and revision, preserves
 local changes by stopping if the checkout is dirty, and restarts the Hub
