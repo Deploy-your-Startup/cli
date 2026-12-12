@@ -19,17 +19,11 @@ VUE_TEMPLATE_VERSION = "76bb0587ea66ae48ae0c5ba8075ee2db5194bc79"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
 VUE_NESTJS_TEMPLATE_VERSION = "7caa4e162f0e06482ef628f879209ba103a4e25a"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
-THREEJS_TEMPLATE = "https://github.com/Deploy-your-Startup/threejs-game-template.git"
-COLYSEUS_TEMPLATE = (
-    "https://github.com/Deploy-your-Startup/colyseus-phaser-template.git"
-)
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
 DEFAULT_TEMPLATE_VERSION = "1fd0736ab3a55b691ec359b934b1590f19d55d87"
 PITCH_TEMPLATE_VERSION = "beb1649ea7d7a3cd98855b52f073f2a815889443"
-THREEJS_TEMPLATE_VERSION = "210eb90e992de07a0c292b7ccd235481e3ccebf0"
-COLYSEUS_TEMPLATE_VERSION = "a7966ae819c4ff1c6c63e9067a67758ddf0fff7a"
 
 ANSWERS_FILE = ".copier-answers.yml"
 PUBLIC_FIELDS = {
@@ -164,14 +158,15 @@ def parse_data(values: tuple[str, ...]) -> dict[str, str]:
 
 def default_template_version(source: str) -> str:
     """Pinned releases for built-in templates; custom templates track HEAD."""
-    return {
-        DEFAULT_TEMPLATE: DEFAULT_TEMPLATE_VERSION,
-        VUE_TEMPLATE: VUE_TEMPLATE_VERSION,
-        VUE_NESTJS_TEMPLATE: VUE_NESTJS_TEMPLATE_VERSION,
-        PITCH_TEMPLATE: PITCH_TEMPLATE_VERSION,
-        THREEJS_TEMPLATE: THREEJS_TEMPLATE_VERSION,
-        COLYSEUS_TEMPLATE: COLYSEUS_TEMPLATE_VERSION,
-    }.get(source, "HEAD")
+    if source == DEFAULT_TEMPLATE:
+        return DEFAULT_TEMPLATE_VERSION
+    if source == VUE_TEMPLATE:
+        return VUE_TEMPLATE_VERSION
+    if source == VUE_NESTJS_TEMPLATE:
+        return VUE_NESTJS_TEMPLATE_VERSION
+    if source == PITCH_TEMPLATE:
+        return PITCH_TEMPLATE_VERSION
+    return "HEAD"
 
 
 def render_project(

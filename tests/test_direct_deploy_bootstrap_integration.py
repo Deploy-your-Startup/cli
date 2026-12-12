@@ -191,8 +191,6 @@ def test_an_older_template_still_needs_the_owner_copy(environment):
         ("VUE_TEMPLATE", "VUE_TEMPLATE_VERSION"),
         ("VUE_NESTJS_TEMPLATE", "VUE_NESTJS_TEMPLATE_VERSION"),
         ("PITCH_TEMPLATE", "PITCH_TEMPLATE_VERSION"),
-        ("THREEJS_TEMPLATE", "THREEJS_TEMPLATE_VERSION"),
-        ("COLYSEUS_TEMPLATE", "COLYSEUS_TEMPLATE_VERSION"),
     ],
 )
 def test_every_pinned_template_bootstraps_with_station_contracts(
