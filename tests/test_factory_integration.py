@@ -949,20 +949,23 @@ def test_register_retries_hub_connection_after_registry_is_saved(
     monkeypatch.setattr(
         factory_app, "REVISION", git(source, "rev-parse", "HEAD").stdout.strip()
     )
-    calls = []
-
-    def sync(bound_hub, checkout, options):
-        assert (
-            yaml.safe_load((bound_hub / "projects.yaml").read_text())["projects"][0][
-                "name"
-            ]
-            == project.name
-        )
-        calls.append((checkout, options))
-        if len(calls) == 1:
-            raise OSError("Hub offline")
-
-    monkeypatch.setattr(factory_app, "sync_portfolio", sync)
+    # GIVEN a bound Hub with no portfolio playbook, the Hub owns the defaults.
+    # Record the external runtime invocation and fail once after registration.
+    tools = tmp_path / "runtime"
+    tools.mkdir()
+    log = tools / "calls"
+    runner = tools / "uv"
+    runner.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"log = Path({str(log)!r})\n"
+        "retry = log.exists()\n"
+        "with log.open('a') as f: print(json.dumps(sys.argv[1:]), file=f)\n"
+        "sys.exit(0 if retry else 1)\n"
+    )
+    runner.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
     args = ["factory", "register", str(project)]
     failed = CliRunner().invoke(entrypoint, args)
     assert failed.exit_code != 0 and "Hub onboarding failed" in failed.output
@@ -970,4 +973,15 @@ def test_register_retries_hub_connection_after_registry_is_saved(
     retry = CliRunner().invoke(entrypoint, args)
     assert retry.exit_code == 0, retry.output
     assert (hub / "projects.yaml").read_bytes() == saved
-    assert calls == [(source, ("--port", "8788", "--local-checkouts"))] * 2
+    assert yaml.safe_load(saved)["projects"][0]["name"] == project.name
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert "--playbook" not in calls[0]
+    assert calls[0][-6:] == [
+        "scripts/onboard-portfolio.py",
+        "--hub",
+        str(hub),
+        "--port",
+        "8788",
+        "--local-checkouts",
+    ]

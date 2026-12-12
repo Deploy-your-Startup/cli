@@ -14,8 +14,7 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "d24ab2ef953e0b8696e1580e46676d04498a716e"
-PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
+REVISION = "9d83f886986ca4fea6782fbacb98d895c192e4ef"
 LOCAL_URL = "http://127.0.0.1:8787"
 
 
@@ -124,19 +123,6 @@ def compose_environment(root: Path) -> dict[str, str]:
     return dict(os.environ, COMPOSE_FILE=base + os.pathsep + str(config))
 
 
-def playbook(hub: Path, root: Path) -> Path:
-    if (hub / "factory.yaml").is_file():
-        return hub / "factory.yaml"
-    target = root / ".local" / f"portfolio-{PLAYBOOK_REVISION}.yaml"
-    if not target.is_file():
-        source = f"repos/Deploy-your-Startup/startup-factory-template/contents/template/factory.yaml?ref={PLAYBOOK_REVISION}"
-        content = subprocess.check_output(
-            ["gh", "api", source, "-H", "Accept: application/vnd.github.raw+json"]
-        )
-        target.write_bytes(content)
-    return target
-
-
 def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None:
     subprocess.run(
         [
@@ -150,8 +136,6 @@ def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None
             "scripts/onboard-portfolio.py",
             "--hub",
             str(hub),
-            "--playbook",
-            str(playbook(hub, root)),
             *options,
         ],
         cwd=root,
