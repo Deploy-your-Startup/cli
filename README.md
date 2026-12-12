@@ -1036,9 +1036,11 @@ provisions and deploys. Shared roles, Vault and namespace configuration follow
 the other full-stack templates. Public launch still requires reviewed access
 control, operator/privacy details, backups and verification.
 
-### Local Factory app pilot
+### Local Startup Factory Hub
 
-For GitHub accounts with access to the private Factory app, guided onboarding starts the pinned application using Docker Compose. Select your existing Factory folder to import its startup repositories. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
+Start Docker with Compose before running `startup factory onboard`. On a fresh installation Docker downloads the [Windmill OSS binary](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/main/WINDMILL-SOURCE.md) for your processor from GitHub Container Registry. This public download needs no separate registry login. Docker builds the worker environment locally. Once the Hub opens at [localhost](http://127.0.0.1:8787), choose a model provider.
+
+For an existing installation, update the CLI and run `startup factory onboard --upgrade-hub` from your Factory folder. Select the same folder. The upgrade switches a clean checkout of the previous supported Hub to the pinned commit, restarts its containers and reuses the local data directory and database volume. Save local code changes before upgrading. Other revisions require manual review. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
 
 From the portfolio folder, register a startup already cloned under `projects/startups`:
 
