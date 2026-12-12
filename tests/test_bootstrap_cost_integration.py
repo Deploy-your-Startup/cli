@@ -450,8 +450,8 @@ from pathlib import Path
 args = sys.argv[1:]
 with Path(os.environ['GH_LOG']).open('a') as log:
     log.write(' '.join(args) + '\\n')
-if args[:2] == ['auth', 'status']:
-    print("Token scopes: 'repo', 'workflow', 'read:packages'")
+if args == ['auth', 'status', '-h', 'github.com', '--active']:
+    print("Token scopes: 'repo', 'workflow', 'write:packages'", file=sys.stderr)
     sys.exit(0)
 if args[:2] == ['repo', 'view'] and args[2].endswith('/deploy-your-startup'):
     sys.exit(subprocess.run(['git', '--git-dir', os.environ['SHARED_REPO'], 'rev-parse', '--git-dir'], capture_output=True).returncode)
