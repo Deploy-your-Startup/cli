@@ -21,7 +21,7 @@ from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
 FACTORY_TEMPLATE = "https://github.com/Deploy-your-Startup/startup-factory-template.git"
-FACTORY_VERSION = "v0.1.41"
+FACTORY_VERSION = "3b16205b79af9909207faeecbd3d3daf043b6b40"
 MARKER = ".startup-factory.yml"
 
 
@@ -301,7 +301,7 @@ def initialize_factory(
                 "Back up privately on GitHub: startup factory init --github "
                 f"--project-dir {shlex.quote(str(destination))}"
             )
-        ui.info("Sprowi is optional: mise exec -- ./scripts/init.sh --with-sprowi")
+        ui.info("Manage discovery and feature runs in Factory Hub.")
     return destination
 
 

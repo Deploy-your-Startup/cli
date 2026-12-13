@@ -458,9 +458,7 @@ Run bootstrap from inside the Factory to use `projects/startups` automatically.
 Created Git repositories are registered in `projects.yaml`, including after a
 partial bootstrap. Do not invent `deployed`, `url` or `kubectl_context` values;
 verify their live state first. To register an existing startup cloned into this
-folder, use `startup factory register projects/startups/<name>`. Sprowi is optional:
-`mise exec -- ./scripts/init.sh --with-sprowi` requires Docker Sandboxes and an
-engine credential.
+folder, use `startup factory register projects/startups/<name>`. Manage discovery and feature runs in Factory Hub.
 
 The Factory is its own Git repository; setup makes the first commit. Onboarding
 offers a private GitHub backup; `startup factory init --github --project-dir

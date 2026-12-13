@@ -154,7 +154,7 @@ def main():
         assert answers["_src_path"] == FACTORY_TEMPLATE
         assert (home / ".agents/skills/deploy-your-startup/SKILL.md").is_file()
         assert not (factory / "projects/startups/example-app").exists()
-        assert "Sprowi (agent loop, beta) is not set up" in text
+        assert "Done! Projects are in" in text
 
         # The Factory is its own repository, backed up with its first commit.
         def history(path):

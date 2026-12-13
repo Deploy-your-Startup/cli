@@ -14,10 +14,11 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "d4db51526170a2928513f4f7e743422affd944a1"
+REVISION = "794f84427976ef6baf93c11478b37391bee1596c"
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
         "4ad95de327f1506a18bd1c229a774967b1a9562b",  # v0.1.63
         "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c",  # v0.1.64
     }
@@ -245,7 +246,15 @@ def launch(hub: Path, *, upgrade: bool = False) -> None:
         binding = root / ".local/onboard-hub.json"
         binding.write_text(json.dumps(str(hub.resolve())))
         subprocess.run(
-            [sys.executable, "scripts/start-compose.py"], cwd=root, env=env, check=True
+            [
+                sys.executable,
+                "scripts/start-compose.py",
+                "--portfolio",
+                str(hub.resolve()),
+            ],
+            cwd=root,
+            env=env,
+            check=True,
         )
         sync_portfolio(hub, root)
     except (OSError, subprocess.CalledProcessError) as exc:

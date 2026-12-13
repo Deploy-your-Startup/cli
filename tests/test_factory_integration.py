@@ -136,7 +136,7 @@ def test_creation_and_resume_preserve_owner_files(workspace):
         yaml.safe_load((destination / ".copier-answers.yml").read_text())["_commit"]
         == "v1.0.0"
     )
-    assert "Sprowi is optional" in second.stdout
+    assert "Manage discovery and feature runs in Factory Hub." in second.stdout
     assert str(destination / "projects/startups") not in first.stderr
 
 
