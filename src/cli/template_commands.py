@@ -335,6 +335,9 @@ def update_project(
     from cli.template_deployment_contract import require_template_deployment
 
     require_template_deployment(project, answers["_src_path"], version)
+    from cli.factory_upgrade import check_import
+
+    check_import(project, dry_run=dry_run)
     from cli.template_deploy_pin import keep_pinned_references, pinned_deployment_data
 
     # The shared deployment moves with `startup update`, not with its answers.
@@ -370,7 +373,14 @@ def update_project(
             for name in keep_pinned_references(target, data["deploy_repository"]):
                 click.echo(f"Kept this project's shared deployment pin in {name}.")
         conflicts = git(target, "diff", "--name-only", "--diff-filter=U")
-        patch = git(target, "diff", "--", ".", ":(exclude)deployment/group_vars/**")
+        patch = git(
+            target,
+            "diff",
+            "--",
+            ".",
+            ":(exclude)deployment/group_vars/**",
+            ":(exclude)sprowi/**",
+        )
         if patch:
             click.echo(patch)
         new_files = git(target, "ls-files", "--others", "--exclude-standard")

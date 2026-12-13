@@ -197,7 +197,7 @@ success, failure after repository creation, automatic registration and resume
 without overwriting application edits.
 
 The Factory template's own lifecycle suite checks neutral exports, generated
-setup scripts, Sprowi and owner-preserving Copier upgrades. Homebrew downloads,
+setup scripts and owner-preserving Copier upgrades. Homebrew downloads,
 fresh macOS binary installation, live GitHub OAuth, engine credentials and
 cloud provisioning remain separate qualification; none are proven by these
 local scenarios.

@@ -938,7 +938,7 @@ Shared-role sync alone cannot add these application pages or consent controls.
 
 The guided installer creates a local Factory before your first startup. Its
 versioned workspace includes an empty startup registry, public contribution
-repositories and optional Sprowi automation. CLI-only installation remains
+repositories and optional Factory Hub integration. CLI-only installation remains
 available without onboarding.
 
 ```bash
@@ -953,7 +953,15 @@ using Homebrew when available, installs the declared
 mise runtimes and clones public tooling. Without Homebrew it prints the missing
 prerequisites; install them and rerun with the same folder. Existing Factory files
 and applications are preserved. Cloud setup starts only after bootstrap's plan
-and approval. Sprowi remains optional and requires separate engine credentials.
+and approval. Optional discovery runs in Factory Hub and needs separate engine credentials.
+
+For an existing Factory, pause old discovery schedules, save a private backup
+including ignored files and review the [migration guide](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/v2026.12.13.8/docs/sprowi.md).
+From the clean portfolio directory run `startup factory onboard --project-dir . --upgrade-hub`
+first. It imports the local history without starting a discovery run. Then preview
+`startup template update --version v0.1.43 --dry-run` and apply it without
+`--dry-run`. Finish with the guide's finalization step. Back up
+`.factory-hub/` privately on each machine. Only enable one schedule.
 
 The Factory becomes its own Git repository with a first commit of its files.
 Onboarding then offers to back it up to a private GitHub repository named after

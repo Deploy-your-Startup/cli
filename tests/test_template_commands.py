@@ -424,3 +424,36 @@ def test_pitch_bootstrap_renders_copier_template_and_resume_keeps_edits(tmp_path
 
     # AND a resumed bootstrap skips the step instead of overwriting edits
     assert step.check(ctx)
+
+
+def test_factory_upgrade_requires_complete_private_import(repos):
+    # GIVEN a generated workspace with a legacy runtime and ignored history
+    template, project = repos
+    adopt_project(project, source=str(template), version="v1.0.0", data={})
+    (project / ".startup-factory.yml").write_text("schema: 1")
+    legacy = project / "sprowi"
+    legacy.mkdir()
+    (legacy / "cli.mjs").write_text("legacy")
+    (project / ".gitignore").write_text("/.factory-hub/\n/sprowi/runs/\n")
+    commit(project, "existing workspace")
+    (legacy / "runs").mkdir()
+    (legacy / "runs/private").write_text("only here")
+    command = [
+        "template",
+        "update",
+        "--project-dir",
+        str(project),
+        "--version",
+        "v1.0.0",
+    ]
+    # WHEN applying without a backup or with a stale snapshot THEN no data changes
+    runner = CliRunner()
+    result = runner.invoke(cli, command)
+    assert result.exit_code and "upgrade-hub" in result.output
+    archive = project / ".factory-hub/sprowi/legacy"
+    archive.mkdir(parents=True)
+    (archive / "cli.mjs").write_text("legacy")
+    result = runner.invoke(cli, command)
+    assert result.exit_code and "differ" in result.output
+    assert (legacy / "runs/private").read_text() == "only here"
+    assert not git(project, "status", "--porcelain")
