@@ -1121,6 +1121,13 @@ startup factory onboard --project-dir ~/Projects/my-factory \
 ```
 
 Set `--project-name` and `--github-username` to override the defaults.
+The standard Factory deployment checks the active GitHub.com login before
+provisioning. It uses HTTPS with GitHub CLI credentials for workflow pushes.
+If workflow access is missing, a trusted GitHub SSH connection authenticated
+as that same account also works. Interactive setup can request missing
+permissions in the browser. With `--yes` or an environment token it stops
+before provisioning if neither route is available.
+
 Use `--hetzner-token-stdin` for an existing empty project. Add
 `--konsoleh-dns` to create a missing A record for a single subdomain in
 KonsoleH. This needs a browser login and leaves existing hosts and nameservers

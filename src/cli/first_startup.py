@@ -75,6 +75,11 @@ class FirstStartup:
         if not PROJECT_NAME.fullmatch(name):
             name = "my-startup"
         owner = self.owner or github_login()
+        if not owner and not self.unattended:
+            from cli.github_transport import connect
+
+            connect(unattended=False)
+            owner = github_login()
         if not owner:
             raise click.ClickException(
                 "Sign in with gh auth login and repeat onboarding."

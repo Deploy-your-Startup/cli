@@ -102,8 +102,10 @@ def _prompt_or_env(
 
 def _gh_token_has_scope(scope: str) -> bool:
     """Return True if the gh CLI token includes the given OAuth scope."""
+    from cli.github_transport import STATUS
+
     result = subprocess.run(
-        ["gh", "auth", "status"],
+        STATUS,
         capture_output=True,
         text=True,
         check=False,

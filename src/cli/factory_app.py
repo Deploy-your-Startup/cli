@@ -22,10 +22,16 @@ from cli.factory_instance import (
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "69a7aead877ec81c43f86ce484ac2db88c24e6ab"
+REVISION = "96ef19d1e30156394eb55904fb0d08847daae949"
+# Multi-arch OSS binary built from the Hub's pinned Windmill source.
+WINDMILL_DIST = (
+    "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
+    "@sha256:2c4be37b720b3c02b56255649224aaaff00ca7ebea12db6846f8908aaddda29f"
+)
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "69a7aead877ec81c43f86ce484ac2db88c24e6ab",  # v0.1.69
         "794f84427976ef6baf93c11478b37391bee1596c",  # v0.1.67 and v0.1.68
         "923c62daded4facabc944b09aeb745ec6444e7ef",  # Hub v2026.12.16.2
         "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
@@ -155,6 +161,7 @@ def compose_environment(
         yaml.safe_dump(
             {
                 "services": {
+                    "windmill": {"build": {"args": {"WINDMILL_DIST": WINDMILL_DIST}}},
                     **(source_mounts(local_hub) if local_hub else {}),
                     "ui": {
                         "user": f"{os.getuid()}:{os.getgid()}",

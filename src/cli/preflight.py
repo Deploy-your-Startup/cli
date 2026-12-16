@@ -89,9 +89,10 @@ def _vault_backend_checks() -> list[tuple[bool, str]]:
 def _github_checks() -> list[tuple[bool, str]]:
     checks = []
     if shutil.which("gh"):
-        status = subprocess.run(
-            ["gh", "auth", "status"], capture_output=True, text=True, check=False
-        )
+        from cli.github_transport import status as github_status
+        from cli.github_transport import transport
+
+        status = github_status()
         checks.append(
             (
                 status.returncode == 0,
@@ -100,9 +101,7 @@ def _github_checks() -> list[tuple[bool, str]]:
         )
         if status.returncode == 0:
             output = status.stdout + status.stderr
-            scopes = "'workflow'" in output and (
-                "'read:packages'" in output or "'write:packages'" in output
-            )
+            scopes = transport(output) is not None
             checks.append(
                 (
                     scopes,

@@ -21,7 +21,9 @@ def test_ensure_ghcr_scopes_accepts_write_packages(monkeypatch):
 
     bootstrap._ensure_ghcr_scopes()
 
-    assert calls == [["gh", "auth", "status"], ["gh", "auth", "status"]]
+    assert (
+        calls == [["gh", "auth", "status", "--hostname", "github.com", "--active"]] * 2
+    )
 
 
 def test_template_replacements_include_shared_deploy_repo_name():

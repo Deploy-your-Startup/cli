@@ -98,6 +98,11 @@ class FinalizeStep(WizardStep):
                 cwd=ctx.project_dir,
             )
 
+        if ctx.github_transport:
+            from cli.github_transport import bind_origin
+
+            bind_origin(ctx)
+
         # 4c. GitHub Actions config
         ui.action_start("Configuring GitHub Actions...")
         _run_command(
