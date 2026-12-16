@@ -29,3 +29,15 @@ def test_preview_is_opt_in_persistent_and_uses_an_isolated_service(
         assert kw["env"]["COMPOSE_PROJECT_NAME"] == "test-preview"
         assert kw["env"]["FACTORY_PREVIEW_PORT"] == "19093"
     assert image in (tmp_path / ".local/preview-runtime.yaml").read_text()
+
+
+def test_mixed_worker_versions_do_not_arm_preview(tmp_path, monkeypatch):
+    (tmp_path / ".local").mkdir()
+    monkeypatch.setattr(
+        factory_preview.subprocess,
+        "check_output",
+        lambda *args, **kwargs: "a" * 64 + "\n" + "b" * 64,
+    )
+    with pytest.raises(click.ClickException, match="one installed"):
+        factory_preview.start_preview(tmp_path, {"FACTORY_PREVIEW_PORT": "19093"})
+    assert not (tmp_path / ".local/preview-port").exists()

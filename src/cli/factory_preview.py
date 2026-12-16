@@ -47,6 +47,7 @@ def start_preview(root: Path, env: dict[str, str]) -> None:
             "up",
             "-d",
             "--no-build",
+            "--wait",
             "preview",
         ],
         cwd=root,
