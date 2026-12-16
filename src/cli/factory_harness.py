@@ -9,8 +9,8 @@ import click
 
 from cli.factory_app import REPOSITORY
 
-# Hub v2026.12.15.7. Updating the desktop Hub is a separate, explicit operation.
-ENGINE = "9e28a01b3a90e1dc5e9c2b714580b5cfbddec33e"
+# Pinned Hub engine. Updating the desktop Hub is a separate, explicit operation.
+ENGINE = "923c62daded4facabc944b09aeb745ec6444e7ef"
 
 
 def engine_path() -> Path:
@@ -44,11 +44,16 @@ def engine_path() -> Path:
 
 def invoke(station: str, *args: str) -> None:
     repo = Path.cwd()
-    if not (repo / ".git").exists() or not all(
-        (repo / name).is_file() for name in ("factory.yaml", "startup-interface.yaml")
+    if (
+        not (repo / ".git").exists()
+        or not (repo / "factory.yaml").is_file()
+        or not any(
+            (repo / name).is_file()
+            for name in ("startup-interface.yaml", "factory-interface.yaml")
+        )
     ):
         raise click.ClickException(
-            "Run from the startup Git root with factory.yaml and startup-interface.yaml."
+            "Run from the startup Git root with factory.yaml and factory-interface.yaml."
         )
     try:
         root = engine_path()
