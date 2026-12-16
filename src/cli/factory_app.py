@@ -14,10 +14,11 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "794f84427976ef6baf93c11478b37391bee1596c"
+REVISION = "6c5b6b514cecba99458d19bf9294aa861b271805"
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "794f84427976ef6baf93c11478b37391bee1596c",  # v0.1.67
         "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
         "4ad95de327f1506a18bd1c229a774967b1a9562b",  # v0.1.63
         "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c",  # v0.1.64

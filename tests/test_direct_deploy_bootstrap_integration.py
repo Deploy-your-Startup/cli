@@ -220,8 +220,8 @@ def test_every_pinned_template_bootstraps_with_station_contracts(
             "github_username": "example",
         },
     )
-    # THEN the Hub can resolve every assigned check from the startup interface.
-    interface = yaml.safe_load((project / "startup-interface.yaml").read_text())
+    # THEN the Hub can resolve every assigned check from the factory interface.
+    interface = yaml.safe_load((project / "factory-interface.yaml").read_text())
     factory = yaml.safe_load((project / "factory.yaml").read_text())
     assert interface["version"] == factory["version"] == 1
     assert factory["extends"] == "hub"

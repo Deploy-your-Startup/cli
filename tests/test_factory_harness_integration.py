@@ -56,7 +56,7 @@ workflows:
       verify:
         checks: [checks.test]
 """)
-    (tmp_path / "startup-interface.yaml").write_text("""version: 1
+    (tmp_path / "factory-interface.yaml").write_text("""version: 1
 resources:
   skills.demo: {path: demo}
 actions:

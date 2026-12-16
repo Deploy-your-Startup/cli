@@ -15,15 +15,15 @@ from copier.main import Worker
 
 DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-template.git"
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
-VUE_TEMPLATE_VERSION = "76bb0587ea66ae48ae0c5ba8075ee2db5194bc79"
+VUE_TEMPLATE_VERSION = "f7ab5f6f58701dd4af4d3081ba4a3862cd166348"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
-VUE_NESTJS_TEMPLATE_VERSION = "7caa4e162f0e06482ef628f879209ba103a4e25a"
+VUE_NESTJS_TEMPLATE_VERSION = "fe9c6735ed07d667a49e9db8fdd49b5f441eb2ef"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
-DEFAULT_TEMPLATE_VERSION = "1fd0736ab3a55b691ec359b934b1590f19d55d87"
-PITCH_TEMPLATE_VERSION = "beb1649ea7d7a3cd98855b52f073f2a815889443"
+DEFAULT_TEMPLATE_VERSION = "ba666cd7c49b303eea681185b6c4f61562873258"
+PITCH_TEMPLATE_VERSION = "844bc7ef82f301e0b314ede6a498315a87610eac"
 
 ANSWERS_FILE = ".copier-answers.yml"
 PUBLIC_FIELDS = {
@@ -359,8 +359,12 @@ def update_project(
                 check=True,
             )
             git(target, "remote", "remove", "origin")
+        from cli.template_interface import CURRENT, LEGACY, protected_interface
+
+        protected = protected_interface(target, answers["_src_path"], version)
         run_update(
             target,
+            exclude=protected,
             vcs_ref=version,
             data=data,
             defaults=True,
@@ -369,6 +373,9 @@ def update_project(
             skip_tasks=True,
             skip_if_exists=PROTECTED,
         )
+        if protected and (target / LEGACY).is_file():
+            (target / LEGACY).rename(target / CURRENT)
+            click.echo(f"Renamed {LEGACY} to {CURRENT}, preserving project commands.")
         if "deploy_repository" in pinned:
             for name in keep_pinned_references(target, data["deploy_repository"]):
                 click.echo(f"Kept this project's shared deployment pin in {name}.")

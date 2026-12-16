@@ -457,3 +457,25 @@ def test_factory_upgrade_requires_complete_private_import(repos):
     assert result.exit_code and "differ" in result.output
     assert (legacy / "runs/private").read_text() == "only here"
     assert not git(project, "status", "--porcelain")
+
+
+def test_template_update_preserves_factory_commands(repos):
+    template, project = repos
+    old, new = "startup-interface.yaml", "factory-interface.yaml"
+    (template / old).write_text("version: 1\nactions: {}\n")
+    commit(template, "legacy contract")
+    git(template, "tag", "v1.1.0")
+    custom = b"version: 1\nactions: {checks.mine: {argv: [true]}}\n"
+    (project / old).write_bytes(custom)
+    commit(project, "custom check")
+    adopt_project(project, source=str(template), version="v1.1.0", data={})
+    commit(project, "adopt")
+    (template / old).rename(template / new)
+    commit(template, "rename")
+    git(template, "tag", "v2.0.0")
+    args = ["template", "update", "--project-dir", str(project), "--version", "v2.0.0"]
+    for flags in (["--dry-run"], []):
+        result = CliRunner().invoke(cli, [*args, *flags])
+        assert result.exit_code == 0, (result.output, result.exception)
+        assert (project / (old if flags else new)).read_bytes() == custom
+        assert not (project / (new if flags else old)).exists()
