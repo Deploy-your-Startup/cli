@@ -48,6 +48,7 @@ workflows:
   feature:
     stations:
       specify:
+        model: local-review
         skills: [skills.demo]
         tools: [scripts.policy, scripts.fail]
       implement:
