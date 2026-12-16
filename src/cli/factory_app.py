@@ -285,6 +285,42 @@ def sync_registered(hub: Path) -> None:
         ) from exc
 
 
+def start_stack(root, hub, env, port, local):
+    """Retry only an isolated Compose network allocation failure."""
+    command = [
+        sys.executable,
+        "scripts/start-compose.py",
+        "--portfolio",
+        str(hub.resolve()),
+    ]
+    subnet = root / ".local/network-subnet"
+    if port == 8787 or subnet.exists():
+        subprocess.run(command, cwd=root, env=env, check=True)
+        return
+    exhausted = False
+    with subprocess.Popen(
+        command, cwd=root, env=env, stderr=subprocess.PIPE, text=True, errors="replace"
+    ) as process:
+        assert process.stderr is not None
+        for line in process.stderr:
+            sys.stderr.write(line)
+            if "all predefined address pools have been fully subnetted" in line.lower():
+                exhausted = True
+        status = process.wait()
+    if not status:
+        return
+    if not exhausted:
+        raise subprocess.CalledProcessError(status, command)
+    # Docker still rejects overlaps. Never delete networks or change daemon settings.
+    key = hashlib.sha256(str(hub.resolve()).encode()).digest()
+    network = f"10.{200 + key[0] % 50}.{key[1]}.{(key[2] % 8) * 32}/27"
+    click.echo(f"Docker address pools full. Retrying this Factory on {network}.")
+    with subnet.open("x") as stream:
+        stream.write(network)
+    env, _ = compose_environment(root, hub if local else None)
+    subprocess.run(command, cwd=root, env=env, check=True)
+
+
 def launch(hub: Path, *, upgrade: bool = False) -> str:
     try:
         root = checkout(hub=hub, upgrade=upgrade)
@@ -293,17 +329,7 @@ def launch(hub: Path, *, upgrade: bool = False) -> str:
         env, port = compose_environment(root, hub if local else None)
         binding = root / ".local/onboard-hub.json"
         binding.write_text(json.dumps(str(hub.resolve())))
-        subprocess.run(
-            [
-                sys.executable,
-                "scripts/start-compose.py",
-                "--portfolio",
-                str(hub.resolve()),
-            ],
-            cwd=root,
-            env=env,
-            check=True,
-        )
+        start_stack(root, hub, env, port, local)
         options = ("--port", str(port))
         if local:
             options += ("--local-checkouts",)
