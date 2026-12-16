@@ -14,6 +14,7 @@ from uuid import uuid4
 import click
 
 from cli.ansible_commands import DEFAULT_SHARED_REPO_NAME
+from cli.github_setup import active_github_scopes, has_package_access
 from cli.sync_commands import (
     _run_command,
 )
@@ -100,25 +101,20 @@ def _prompt_or_env(
         return click.prompt(label, default="", hide_input=hidden, show_default=False)
 
 
-def _gh_token_has_scope(scope: str) -> bool:
-    """Return True if the gh CLI token includes the given OAuth scope."""
-    result = subprocess.run(
-        ["gh", "auth", "status"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    # Scopes line looks like:  "- Token scopes: 'gist', 'read:org', 'repo', 'workflow'"
-    for line in (result.stdout + result.stderr).splitlines():
-        if "Token scopes" in line:
-            return f"'{scope}'" in line
-    return False
-
-
-def _ensure_ghcr_scopes() -> None:
-    """Ensure the gh CLI token can pull private images from ghcr.io."""
-    if _gh_token_has_scope("read:packages") or _gh_token_has_scope("write:packages"):
+def _ensure_ghcr_scopes(*, non_interactive: bool = False) -> None:
+    """Check the account used for image pulls before provisioning any resources."""
+    scopes = active_github_scopes()
+    if scopes is None:
+        raise click.ClickException("GitHub CLI is not signed in. Run `gh auth login`.")
+    if has_package_access(scopes):
         return
+    if non_interactive:
+        raise click.ClickException(
+            "The gh token is missing the 'read:packages' scope needed for "
+            "ghcr.io pulls. Run `gh auth refresh -h github.com -s "
+            "read:packages` once — it opens a browser, so it cannot be "
+            "done as part of an unattended run."
+        )
     click.echo(
         "  GitHub token needs 'read:packages' for container image pulls. "
         "Opening browser to refresh GitHub access..."
@@ -141,7 +137,7 @@ def _generate_docker_config_b64(github_username: str) -> str:
     """Generate base64-encoded Docker config JSON for ghcr.io using gh auth token."""
     _ensure_ghcr_scopes()
     result = _run_command(
-        ["gh", "auth", "token"],
+        ["gh", "auth", "token", "-h", "github.com"],
         cwd=Path.cwd(),
         capture_output=True,
     )

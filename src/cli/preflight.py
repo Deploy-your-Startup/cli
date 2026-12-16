@@ -12,6 +12,7 @@ import click
 from cli import wizard_output as ui
 from cli.browser_runtime import browser_check
 from cli.factory_prerequisites import factory_tool_checks, missing_factory_tools
+from cli.github_setup import active_github_scopes, has_package_access
 from cli.ssh_keys import public_key_is_valid
 
 
@@ -89,23 +90,17 @@ def _vault_backend_checks() -> list[tuple[bool, str]]:
 def _github_checks() -> list[tuple[bool, str]]:
     checks = []
     if shutil.which("gh"):
-        status = subprocess.run(
-            ["gh", "auth", "status"], capture_output=True, text=True, check=False
-        )
+        scopes = active_github_scopes()
         checks.append(
             (
-                status.returncode == 0,
+                scopes is not None,
                 "GitHub login (gh auth login --git-protocol https --scopes repo,workflow,read:packages,write:packages)",
             )
         )
-        if status.returncode == 0:
-            output = status.stdout + status.stderr
-            scopes = "'workflow'" in output and (
-                "'read:packages'" in output or "'write:packages'" in output
-            )
+        if scopes is not None:
             checks.append(
                 (
-                    scopes,
+                    "workflow" in scopes and has_package_access(scopes),
                     "GitHub workflow + package scopes (gh auth refresh -h github.com -s repo,workflow,read:packages,write:packages)",
                 )
             )

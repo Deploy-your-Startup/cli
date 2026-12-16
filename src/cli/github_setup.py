@@ -1,11 +1,32 @@
 """Confirm the authenticated GitHub owner before creating startup resources."""
 
 import os
+import re
 import subprocess
 
 import click
 
 from cli import wizard_output as ui
+
+
+def active_github_scopes() -> set[str] | None:
+    """Read only the active github.com session. None means login could not be verified."""
+    status = subprocess.run(
+        ["gh", "auth", "status", "-h", "github.com", "--active"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if status.returncode:
+        return None
+    for line in (status.stdout + "\n" + status.stderr).splitlines():
+        if "Token scopes:" in line:
+            return set(re.findall(r"'([^']+)'", line.partition("Token scopes:")[2]))
+    return set()
+
+
+def has_package_access(scopes: set[str]) -> bool:
+    return bool({"read:packages", "write:packages"} & scopes)
 
 
 def confirm_github_owner(project_name: str) -> str:

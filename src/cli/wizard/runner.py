@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 
 import click
 
@@ -110,31 +109,6 @@ def _choose_error_tracking(ctx: BootstrapContext) -> None:
         check_sentry_login(ctx.sentry_org)
 
 
-def _check_github_login(ctx: BootstrapContext) -> None:
-    result = subprocess.run(
-        ["gh", "auth", "status"], capture_output=True, text=True, check=False
-    )
-    if result.returncode != 0:
-        raise click.ClickException("GitHub CLI is not signed in. Run `gh auth login`.")
-
-    # ghcr.io image pulls need `read:packages`. This used to be noticed deep
-    # inside the project step, several minutes and a Hetzner project later;
-    # settle it here, before anything has been created.
-    from cli.bootstrap import _ensure_ghcr_scopes, _gh_token_has_scope
-
-    if not (
-        _gh_token_has_scope("read:packages") or _gh_token_has_scope("write:packages")
-    ):
-        if ctx.non_interactive:
-            raise click.ClickException(
-                "The gh token is missing the 'read:packages' scope needed for "
-                "ghcr.io pulls. Run `gh auth refresh -h github.com -s "
-                "read:packages` once — it opens a browser, so it cannot be "
-                "done as part of an unattended run."
-            )
-        _ensure_ghcr_scopes()
-
-
 def check_prerequisites(ctx: BootstrapContext) -> None:
     """Fail fast if required external tools are missing."""
     from cli.template_commands import require_committed_template
@@ -167,7 +141,9 @@ def check_prerequisites(ctx: BootstrapContext) -> None:
         raise click.ClickException("Missing tools:\n" + "\n".join(lines))
 
     if ctx.mode == "github":
-        _check_github_login(ctx)
+        from cli.bootstrap import _ensure_ghcr_scopes
+
+        _ensure_ghcr_scopes(non_interactive=ctx.non_interactive)
 
     # Resolve personal SSH access before creating provider resources. A resumed
     # project can use its saved configuration and does not need the key again.

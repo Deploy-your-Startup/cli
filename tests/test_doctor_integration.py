@@ -53,12 +53,17 @@ def doctor_environment(tmp_path):
     gh.write_text(
         "#!/bin/sh\n"
         'printf "%s\\n" "$*" >> "$DOCTOR_GH_CALLS"\n'
-        '[ "$*" = "auth status" ] || exit 99\n'
+        'case "$*" in "auth status"|"auth status -h github.com --active") ;; *) exit 99 ;; esac\n'
         'echo "synthetic-private-token" >&2\n'
         'case "$DOCTOR_GH_STATUS" in\n'
         "  authenticated) echo \"Token scopes: 'workflow', 'read:packages'\" ;;\n"
         "  missing-scopes) echo \"Token scopes: 'repo'\" ;;\n"
-        "  denied) exit 1 ;;\n"
+        "  split-accounts)\n"
+        "    echo \"Token scopes: 'workflow'\" >&2\n"
+        '    if [ "$*" = "auth status" ]; then echo "Token scopes: \'read:packages\'"; fi ;;\n'
+        "  write-only) echo \"Token scopes: 'workflow', 'write:packages'\" >&2 ;;\n"
+        '  other-host) echo "Token scopes: \'repo\'"; if [ "$*" = "auth status" ]; then echo "Token scopes: \'workflow\', \'write:packages\'"; fi ;;\n'
+        "  denied) echo \"Token scopes: 'workflow', 'read:packages'\" >&2; exit 1 ;;\n"
         "  *) exit 99 ;;\n"
         "esac\n"
     )
@@ -79,7 +84,17 @@ def doctor_environment(tmp_path):
     return environment
 
 
-@pytest.mark.parametrize("github_status", ["authenticated", "missing-scopes", "denied"])
+@pytest.mark.parametrize(
+    "github_status",
+    [
+        "authenticated",
+        "write-only",
+        "missing-scopes",
+        "split-accounts",
+        "other-host",
+        "denied",
+    ],
+)
 def test_doctor_reports_passes_and_missing_prerequisites(
     tmp_path, doctor_environment, github_status
 ):
@@ -104,12 +119,12 @@ def test_doctor_reports_passes_and_missing_prerequisites(
     assert "✗ Missing: SSH public key for server access" in result.stdout
     login_marker = "✗ Missing:" if github_status == "denied" else "✓"
     assert f"{login_marker} GitHub login (gh auth login" in result.stdout
-    if github_status == "missing-scopes":
+    if github_status in ("missing-scopes", "split-accounts", "other-host"):
         assert (
             "✗ Missing: GitHub workflow + package scopes (gh auth refresh"
             in result.stdout
         )
-    elif github_status == "authenticated":
+    elif github_status in ("authenticated", "write-only"):
         assert "✓ GitHub workflow + package scopes" in result.stdout
     else:
         assert "GitHub workflow + package scopes" not in result.stdout
@@ -118,7 +133,10 @@ def test_doctor_reports_passes_and_missing_prerequisites(
     assert "\x1b[" not in result.stdout
     assert "OK  " not in result.stdout
     assert "MISSING" not in result.stdout
-    assert Path(doctor_environment["DOCTOR_GH_CALLS"]).read_text() == "auth status\n"
+    assert (
+        Path(doctor_environment["DOCTOR_GH_CALLS"]).read_text()
+        == "auth status -h github.com --active\n"
+    )
 
 
 def test_doctor_uses_green_checks_and_red_crosses_in_a_terminal(
