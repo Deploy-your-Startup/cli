@@ -207,6 +207,7 @@ def verify_project(
                         "HTTPS health check failed (connection, certificate or response)."
                     )
         if not problems:
+            click.echo(f"DNS verified: {domain} A {address}")
             click.echo(
                 f"Verified live: https://{domain} — Actions, DNS, TLS and application health are OK."
             )

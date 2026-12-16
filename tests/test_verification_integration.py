@@ -115,7 +115,8 @@ def test_success_requires_actions_dns_and_application_health(project):
     # THEN the user sees a verified live site and the files remain unchanged.
     assert result.exit_code == 0, result.output
     assert "Verified live:" in result.output
-    assert "example.com A 192.0.2.10" in result.output
+    assert "DNS verified: example.com A 192.0.2.10" in result.output
+    assert "DNS required" not in result.output
     assert (project / ".copier-answers.yml").read_bytes() == before
 
 
@@ -161,7 +162,8 @@ def test_server_ip_is_read_with_real_vault_without_exposing_token(project, monke
     monkeypatch.setenv("STARTUP_VAULT_PASSWORD", password)
     result = CliRunner().invoke(cli, ["verify", "--working-directory", str(project)])
     assert result.exit_code == 0, result.output
-    assert "example.com A 192.0.2.10" in result.output
+    assert "DNS verified: example.com A 192.0.2.10" in result.output
+    assert "DNS required" not in result.output
     assert token not in result.output and password not in result.output
 
 
