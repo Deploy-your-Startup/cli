@@ -316,6 +316,31 @@ Removal asks for confirmation and preserves projects, stored Vault passwords and
 cloud resources. Servers continue running and billing until you remove them
 separately. Installations made directly with uv are managed with `uv tool uninstall deploy-your-startup-cli`; the website uninstaller handles its own installations.
 
+## Startup Factory commands
+
+Use `startup factory` to manage a portfolio of startups or work with one
+startup's skills and actions. For guided setup, start with `startup factory onboard`.
+If you already have a startup checkout and want to inspect its skills, go
+straight to its Git root and run `startup factory skills list`.
+
+| Command | When to use it | Where to run it |
+| --- | --- | --- |
+| `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
+| `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory status` | Inspect saved setup progress and files. | Anywhere. Defaults to the latest saved workspace. |
+| `startup factory register projects/startups/my-app` | Add an existing Git checkout with a GitHub origin to the registry. | Run this example from the portfolio root. |
+| `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
+| `startup factory actions list` | See allowed actions, then use `run` to execute a reviewed command locally. | Startup Git root. |
+
+For local commands, `startup-interface.yaml` declares packages and commands.
+`factory.yaml` selects which ones a station can use. Append `--station implement`
+to inspect implementation instead of the default `specify` station. Local
+commands work without a running Hub. Use the Hub to manage orders and approvals.
+
+See [workspace setup](#your-startup-factory), [Hub setup and registration](#local-startup-factory-hub),
+[local examples](#use-project-skills-locally) and
+[ADR 0002](docs/adr/0002-factory-cli-responsibilities.md).
+
 ## Use project skills locally
 
 From the startup Git root, commit `factory.yaml`, `startup-interface.yaml`
@@ -354,6 +379,7 @@ front; browser account setup may still require a person to sign in.
 
 | Command | Purpose |
 |---|---|
+| [`startup factory`](#startup-factory-commands) | Manage a Factory workspace and use project skills and actions locally |
 | `startup doctor` | Check local first-deploy prerequisites |
 | `startup evidence upload --pr <url> <image>...` | Push PR review screenshots to the private `evidence_repo` from the Factory `projects.yaml` (created on first use) and print Markdown links |
 | `startup lint-contract` | Check a project's `make.sh` format/lint contract and CI lint gate |
