@@ -190,7 +190,7 @@ def test_konsoleh_adds_only_missing_host(monkeypatch, tmp_path):
     async def scenario():
         async with HetznerKonsoleHAutomation(headless=True) as bot:
             page = bot.page
-            html = """<h1>example.com</h1><form onsubmit="event.preventDefault();document.querySelector('p').textContent=this.elements[1].value+'.example.com'">
+            html = """<meta charset="utf-8"><h1>example.com</h1><form onsubmit="event.preventDefault();document.querySelector('p').textContent=this.elements[1].value+'.example.com'">
             Wert<input value="A"><input><input><input><input><button>Hinzufügen</button></form><p></p>"""
             await page.route(
                 "**/*", lambda route: route.fulfill(content_type="text/html", body=html)

@@ -80,6 +80,7 @@ class FirstStartup:
                 "Sign in with gh auth login and repeat onboarding."
             )
         self.deploy(ctx, output, domain, name, owner)
+        ui.success(f"Live application health: https://{domain}/api/health")
         if url:
             ui.success(f"Open {url} to start work on {name}.")
 
@@ -96,6 +97,10 @@ class FirstStartup:
                 "Use a local project directory without symlinks."
             )
         answers = project / ".copier-answers.yml"
+        if project.exists() and not answers.exists() and any(project.iterdir()):
+            raise click.ClickException(
+                "Existing folder has no template record. Choose a different --project-name."
+            )
         if answers.exists():
             saved = yaml.safe_load(answers.read_text())
             if not isinstance(saved, dict) or any(
