@@ -332,7 +332,7 @@ straight to its Git root and run `startup factory skills list`.
 | `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
 | `startup factory actions list` | See allowed actions, then use `run` to execute a reviewed command locally. | Startup Git root. |
 
-For local commands, `startup-interface.yaml` declares packages and commands.
+For local commands, `factory-interface.yaml` declares packages and commands.
 `factory.yaml` selects which ones a station can use. Append `--station implement`
 to inspect implementation instead of the default `specify` station. Local
 commands work without a running Hub. Use the Hub to manage orders and approvals.

@@ -10,7 +10,7 @@ import click
 from cli.factory_app import REPOSITORY
 
 # Pinned Hub engine. Updating the desktop Hub is a separate, explicit operation.
-ENGINE = "6c5b6b514cecba99458d19bf9294aa861b271805"
+ENGINE = "52948d3b88763f281186ef50b23145f5e6bf9223"
 
 
 def engine_path() -> Path:
