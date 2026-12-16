@@ -134,10 +134,11 @@ class DomainStep(WizardStep):
     # ── Buy a fresh domain at Hetzner ────────────────────────────────
 
     def _warn_if_free(self, ctx: BootstrapContext) -> None:
-        from cli.hetzner.domain_check import check_domain
+        from cli.hetzner.domain_check import SUFFIXES, check_domain
 
         try:
-            result = check_domain(ctx.base_domain, include_price=False)
+            parent = SUFFIXES(ctx.base_domain).top_domain_under_public_suffix
+            result = check_domain(parent or ctx.base_domain, include_price=False)
         except ValueError as exc:
             ui.warning(f"Could not check domain ownership: {exc}")
             return

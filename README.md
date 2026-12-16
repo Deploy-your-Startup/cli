@@ -46,17 +46,18 @@ Servers and domains are billed by your providers.
 curl -fsSL https://deploy-your-startup.com/install.sh | bash -s -- --onboard
 ```
 
-The companion installer flow installs GitHub CLI when missing, reuses an existing
-GitHub login or environment token, and otherwise runs `gh auth login`. After the
-basic checks it reports **Setup complete** and asks whether to create a startup
-now. Choose **No** to finish successfully and run `startup bootstrap` later.
-If GitHub login is cancelled, the CLI stays installed and the message explicitly
-says that GitHub is not connected.
+Start Docker with Compose 2.24.4 or newer. The installer connects GitHub,
+sets up your portfolio and opens the local Hub. Choose a model in the browser.
+In the terminal, enter a domain you own to deploy Django, FastAPI and Postgres
+on the least expensive available compatible EU Hetzner server. The first
+domain label becomes the repository name. Check the owner and price before
+approving. Enter `custom` for the full wizard or press Enter to deploy later.
+The CLI checks GitHub Actions, DNS, TLS and application health.
 
 `startup --version` prints the installed release (`startup 0.1.47`), so scripts
 such as a Factory's `init.sh` can require a minimum CLI.
 
-The interactive wizard asks for the startup name, template (Django/FastAPI,
+The custom wizard asks for the startup name, template (Django/FastAPI,
 Vue with Django/FastAPI, or Astro), then the parent folder and deployment target.
 Server applications offer Hetzner or your existing server (BYOS); Astro uses
 Cloudflare Pages. Only then does it ask for domain/provider settings and show
@@ -1059,7 +1060,7 @@ Progress lives under the local Startup configuration directory
 without credentials or raw error logs. This records local Factory setup; startup
 bootstrap and live deployment remain separate operations.
 
-Factory v0.1.23 is pinned by the CLI. `--template` and `--version` select a reviewed
+The CLI pins the Factory template by commit. `--template` and `--version` select a reviewed
 alternative; new/empty destinations and matching existing Factories are accepted.
 A retry never applies template updates. `startup template update` needs the
 committed Factory, including `.copier-answers.yml`.
@@ -1098,6 +1099,34 @@ Start Docker with Compose and run `startup factory onboard`. On a fresh
 installation Docker downloads the public [Windmill OSS image](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/main/WINDMILL-SOURCE.md)
 for your processor. It builds the worker environment locally. Once the
 [Hub](http://127.0.0.1:8787) opens, choose a model provider.
+
+Additional portfolios get separate Docker Compose projects, loopback ports,
+workers and storage. Use the URL printed by the CLI. Reopen an existing
+portfolio with `startup factory onboard --project-dir . --hub-only`.
+
+New empty portfolios mount `projects/startups` read-only on the local workers.
+Keep private files outside that directory. The Hub can work with committed
+code without keeping your GitHub login. This mode does not publish pull requests
+automatically. To connect through GitHub instead, supply a repository-scoped
+`FACTORY_GITHUB_TOKEN` from your secret manager during the initial setup and
+registration. Existing connections keep their mode.
+
+For an agent, supply an owned domain, a directory and an approved monthly
+gross limit in the project currency. This example authorizes billed resources
+up to that estimate. Login and Keychain authorization may still be required.
+
+```bash
+startup factory onboard --project-dir ~/Projects/my-factory \
+  --base-domain hello.example.com --max-monthly-cost 25 --yes
+```
+
+Set `--project-name` and `--github-username` to override the defaults.
+Use `--hetzner-token-stdin` for an existing empty project. Add
+`--konsoleh-dns` to create a missing A record for a single subdomain in
+KonsoleH. This needs a browser login and leaves existing hosts and nameservers
+alone. Otherwise follow the DNS instructions if your provider requires them.
+Repeat the same command after an interruption. A matching pushed project goes
+straight to registration and verification.
 
 In the Hub, choose **Gelände** to see all factories on one floor. Zoom with
 the mouse wheel or a pinch gesture, drag to move around, and press **0** to

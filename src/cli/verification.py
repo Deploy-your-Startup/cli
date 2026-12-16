@@ -96,6 +96,7 @@ def verify_project(
     timeout: int = 0,
     server_ip: str | None = None,
     health_path: str = "/api/health",
+    konsoleh_dns: bool = False,
 ) -> None:
     """Require successful Actions, matching DNS and a healthy HTTPS endpoint."""
     project = project.resolve()
@@ -126,6 +127,7 @@ def verify_project(
         workflows.insert(0, "deploy-infrastructure.yml")
     deadline = time.monotonic() + timeout
     shown_ip = None
+    target = (server_ip, None) if server_ip else None
     while True:
         problems = []
         failed = False
@@ -138,11 +140,17 @@ def verify_project(
                 problems.append(
                     f"Actions failed: {workflow} ({runs[0].get('conclusion')}) — {runs[0].get('html_url', '')}"
                 )
-        target = (server_ip, None) if server_ip else _server_address(project, name)
+        if not target:
+            target = _server_address(project, name)
         address, ipv6 = target if target else (None, None)
         if not address:
             problems.append("Server IP is not allocated yet.")
         else:
+            if shown_ip != address and konsoleh_dns:
+                from cli.hetzner.first_record import ensure_record
+
+                ensure_record(domain, address)
+                shown_ip = address
             if shown_ip != address:
                 click.echo(f"DNS required: {domain} A {address}")
                 click.echo(

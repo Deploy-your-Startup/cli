@@ -75,6 +75,7 @@ class BootstrapOptions:
     cloudflare_token: str | None
     cloudflare_account_id: str | None
     assume_yes: bool
+    factory_defaults: bool = False
 
     def require(self, value, option: str):
         """In --yes mode a missing answer is an error, not a prompt."""
@@ -305,6 +306,7 @@ def _ask_optional_settings(options: BootstrapOptions) -> None:
     if (
         options.kind != "fullstack"
         or options.assume_yes
+        or options.factory_defaults
         or options.additional_domains
         or not ui.confirm("Configure extra domains?", default=False)
     ):
@@ -432,6 +434,7 @@ def _wizard_context(
         max_monthly_cost=max_cost,
         cheapest_available=options.cheapest_available,
         non_interactive=options.assume_yes,
+        factory_defaults=options.factory_defaults,
         domain_owned=options.domain_owned,
         domain_contact=options.domain_contact,
         confirm_domain_order=options.confirm_domain_order,

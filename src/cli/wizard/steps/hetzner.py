@@ -70,7 +70,7 @@ class HetznerStep(WizardStep):
         # only path that needs no further input.
         choice = (
             2
-            if ctx.non_interactive
+            if ctx.non_interactive or ctx.factory_defaults
             else ui.numbered_choice(
                 "How would you like to connect Hetzner?",
                 [
