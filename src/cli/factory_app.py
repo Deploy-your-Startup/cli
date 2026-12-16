@@ -22,7 +22,7 @@ from cli.factory_instance import (
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "1ed1dafbda9b23060b7427c49dffedaffa9628ca"
+REVISION = "69a7aead877ec81c43f86ce484ac2db88c24e6ab"
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
