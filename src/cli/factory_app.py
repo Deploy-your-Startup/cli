@@ -22,10 +22,16 @@ from cli.factory_instance import (
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "69a7aead877ec81c43f86ce484ac2db88c24e6ab"
+REVISION = "474eb7e562d3751d4b7a4dfcae0696f88b88183f"
+# Multi-arch OSS binary built from the Hub's pinned Windmill source.
+WINDMILL_DIST = (
+    "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
+    "@sha256:2c4be37b720b3c02b56255649224aaaff00ca7ebea12db6846f8908aaddda29f"
+)
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "69a7aead877ec81c43f86ce484ac2db88c24e6ab",  # v0.1.69
         "794f84427976ef6baf93c11478b37391bee1596c",  # v0.1.67 and v0.1.68
         "923c62daded4facabc944b09aeb745ec6444e7ef",  # Hub v2026.12.16.2
         "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
@@ -155,6 +161,7 @@ def compose_environment(
         yaml.safe_dump(
             {
                 "services": {
+                    "windmill": {"build": {"args": {"WINDMILL_DIST": WINDMILL_DIST}}},
                     **(source_mounts(local_hub) if local_hub else {}),
                     "ui": {
                         "user": f"{os.getuid()}:{os.getgid()}",
@@ -278,6 +285,42 @@ def sync_registered(hub: Path) -> None:
         ) from exc
 
 
+def start_stack(root, hub, env, port, local):
+    """Retry only an isolated Compose network allocation failure."""
+    command = [
+        sys.executable,
+        "scripts/start-compose.py",
+        "--portfolio",
+        str(hub.resolve()),
+    ]
+    subnet = root / ".local/network-subnet"
+    if port == 8787 or subnet.exists():
+        subprocess.run(command, cwd=root, env=env, check=True)
+        return
+    exhausted = False
+    with subprocess.Popen(
+        command, cwd=root, env=env, stderr=subprocess.PIPE, text=True, errors="replace"
+    ) as process:
+        assert process.stderr is not None
+        for line in process.stderr:
+            sys.stderr.write(line)
+            if "all predefined address pools have been fully subnetted" in line.lower():
+                exhausted = True
+        status = process.wait()
+    if not status:
+        return
+    if not exhausted:
+        raise subprocess.CalledProcessError(status, command)
+    # Docker still rejects overlaps. Never delete networks or change daemon settings.
+    key = hashlib.sha256(str(hub.resolve()).encode()).digest()
+    network = f"10.{200 + key[0] % 50}.{key[1]}.{(key[2] % 8) * 32}/27"
+    click.echo(f"Docker address pools full. Retrying this Factory on {network}.")
+    with subnet.open("x") as stream:
+        stream.write(network)
+    env, _ = compose_environment(root, hub if local else None)
+    subprocess.run(command, cwd=root, env=env, check=True)
+
+
 def launch(hub: Path, *, upgrade: bool = False) -> str:
     try:
         root = checkout(hub=hub, upgrade=upgrade)
@@ -286,17 +329,7 @@ def launch(hub: Path, *, upgrade: bool = False) -> str:
         env, port = compose_environment(root, hub if local else None)
         binding = root / ".local/onboard-hub.json"
         binding.write_text(json.dumps(str(hub.resolve())))
-        subprocess.run(
-            [
-                sys.executable,
-                "scripts/start-compose.py",
-                "--portfolio",
-                str(hub.resolve()),
-            ],
-            cwd=root,
-            env=env,
-            check=True,
-        )
+        start_stack(root, hub, env, port, local)
         options = ("--port", str(port))
         if local:
             options += ("--local-checkouts",)

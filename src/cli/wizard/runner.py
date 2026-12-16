@@ -111,9 +111,14 @@ def _choose_error_tracking(ctx: BootstrapContext) -> None:
 
 
 def _check_github_login(ctx: BootstrapContext) -> None:
-    result = subprocess.run(
-        ["gh", "auth", "status"], capture_output=True, text=True, check=False
-    )
+    if ctx.factory_defaults:
+        from cli.github_transport import connect
+
+        ctx.github_transport = connect(unattended=ctx.non_interactive)
+        return
+    from cli.github_transport import STATUS
+
+    result = subprocess.run(STATUS, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise click.ClickException("GitHub CLI is not signed in. Run `gh auth login`.")
 

@@ -1180,6 +1180,9 @@ def test_second_portfolio_keeps_primary_and_guides_first_app(tmp_path, monkeypat
         f"https://github.com/{factory_app.REPOSITORY}.git",
     )
     (root / "scripts/start-compose.py").write_text(
+        "import sys,pathlib\n"
+        "if not pathlib.Path('.local/network-subnet').exists():\n"
+        "    sys.exit('all predefined address pools have been fully subnetted')\n"
         "import os,pathlib\npathlib.Path('.local/project').write_text(os.environ['COMPOSE_PROJECT_NAME'])\n"
     )
     git(root, "add", ".")
@@ -1240,6 +1243,8 @@ def test_second_portfolio_keeps_primary_and_guides_first_app(tmp_path, monkeypat
     assert f"--port {port} --local-checkouts" in (root / ".local/import").read_text()
     assert (root / ".local/project").read_text() == "startup-factory-" + key[:16]
     config = (root / ".local/onboard-compose.yaml").read_text()
+    assert "subnet: 10." in config and "/27" in config
+    assert factory_app.WINDMILL_DIST in config and "@sha256:" in config
     assert f"127.0.0.1:{port}:{port}" in config and "read_only: true" in config
     assert json.loads(marker.read_text()) == str(tmp_path / "primary")
     assert not (primary / ".local/project").exists()

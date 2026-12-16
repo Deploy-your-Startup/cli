@@ -154,12 +154,6 @@ def verify_project(
 
                 ensure_record(domain, address)
                 shown_ip = address
-            if shown_ip != address:
-                click.echo(f"DNS required: {domain} A {address}")
-                click.echo(
-                    "Update this host's record at its authoritative DNS provider; preserve other hosts."
-                )
-                shown_ip = address
             try:
                 addresses = {
                     str(item[4][0])
@@ -186,6 +180,14 @@ def verify_project(
                 problems.append(
                     "DNS mismatch: an AAAA record does not match the expected server's IPv6 network. Correct or remove the stale record."
                 )
+            if shown_ip != address and any(
+                problem.startswith("DNS") for problem in problems
+            ):
+                click.echo(f"DNS required: {domain} A {address}")
+                click.echo(
+                    "Update this host's record at its authoritative DNS provider; preserve other hosts."
+                )
+                shown_ip = address
             if not any(problem.startswith("DNS") for problem in problems):
                 try:
                     response = httpx.get(
@@ -205,6 +207,7 @@ def verify_project(
                         "HTTPS health check failed (connection, certificate or response)."
                     )
         if not problems:
+            click.echo(f"DNS verified: {domain} A {address}")
             click.echo(
                 f"Verified live: https://{domain} — Actions, DNS, TLS and application health are OK."
             )
