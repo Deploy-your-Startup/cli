@@ -1,5 +1,9 @@
 # Startup CLI contributor instructions
 
+Use `startup` as the only public CLI. Add Factory commands under `startup factory`.
+Keep helpers internal. Do not install or document separate executables for users.
+See [the single CLI decision](docs/adr/0001-single-cli.md).
+
 The `startup` CLI lets developers and coding agents ship a startup in their own
 accounts. Product reference: [Deploy Your Startup](https://deploy-your-startup.com)
 and its [quickstart](https://deploy-your-startup.com/get-started). The public

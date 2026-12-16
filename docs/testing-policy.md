@@ -79,3 +79,10 @@ the request. Keep production domain restrictions unchanged. These domain checks
 do not apply to `URLSession`; a successful native request does not establish
 WKWebView compatibility. See
 [WebKit's App-Bound Domains documentation](https://webkit.org/blog/10882/app-bound-domains/).
+
+## Local Factory skills and actions
+
+Run `STARTUP_TEST_FACTORY_ENGINE=1 mise run test tests/test_factory_harness_integration.py`
+to include the real pinned engine on a fresh machine. Git and uv need network
+access on the first run. The suite checks the single executable, station access,
+committed reads, denied paths, modified packages and process exit status.
