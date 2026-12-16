@@ -178,7 +178,8 @@ def check_prerequisites(ctx: BootstrapContext) -> None:
         from .base import prompt_user_public_key
 
         ctx.user_public_key = prompt_user_public_key(
-            non_interactive=ctx.non_interactive, public_key_path=ctx.ssh_public_key_path
+            non_interactive=ctx.non_interactive or ctx.factory_defaults,
+            public_key_path=ctx.ssh_public_key_path,
         )
 
     # Last, after the local and login checks, so their errors come first: the

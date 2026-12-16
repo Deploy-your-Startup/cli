@@ -1,6 +1,7 @@
 """Start the pinned Startup Factory Hub."""
 
 import hashlib
+import ipaddress
 import json
 import os
 import shutil
@@ -11,6 +12,13 @@ from pathlib import Path
 
 import click
 import yaml
+
+from cli.factory_instance import (
+    instance_settings,
+    local_sources,
+    select_root,
+    source_mounts,
+)
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
@@ -27,7 +35,6 @@ UPGRADE_HINT = (
     "Run startup factory onboard --upgrade-hub from your existing Factory folder "
     "to upgrade the local Hub and keep its data."
 )
-LOCAL_URL = "http://127.0.0.1:8787"
 
 
 def compose_label(key: str) -> str:
@@ -108,6 +115,7 @@ def upgrade_checkout(root: Path, previous: str) -> None:
 
 def checkout(hub: Path, *, upgrade: bool = False) -> Path:
     root = running_checkout() or Path.home() / ".local/share/startup/factory-app"
+    root = select_root(hub, root, upgrade=upgrade)
     binding = root / ".local/onboard-hub.json"
     if binding.exists() and json.loads(binding.read_text()) != str(hub.resolve()):
         raise click.ClickException(
@@ -134,34 +142,63 @@ def checkout(hub: Path, *, upgrade: bool = False) -> Path:
     return root.resolve()
 
 
-def compose_environment(root: Path) -> dict[str, str]:
+def compose_environment(
+    root: Path, local_hub: Path | None
+) -> tuple[dict[str, str], int]:
     local = root / ".local"
     local.mkdir(mode=0o700, exist_ok=True)
+    project, port = instance_settings(root)
     config = local / "onboard-compose.yaml"
     config.write_text(
         yaml.safe_dump(
             {
                 "services": {
+                    **(source_mounts(local_hub) if local_hub else {}),
                     "ui": {
                         "user": f"{os.getuid()}:{os.getgid()}",
                         "environment": {
-                            "FACTORY_LOCAL_UI_KEY_FILE": "/run/factory-ui-key"
+                            "FACTORY_LOCAL_UI_KEY_FILE": "/run/factory-ui-key",
+                            "PORT": str(port),
                         },
                         "volumes": [
                             "./.local/compose/native-ui-token:/run/factory-ui-key:ro"
                         ],
-                    }
+                    },
                 }
-            }
+            },
+            sort_keys=False,
         )
     )
+    if port != 8787:
+        # The local access proxy checks the browser Host against its own PORT.
+        # Override both ends, never inherit the primary installation's mounts.
+        with config.open("a") as stream:
+            stream.write(f'    ports: !override ["127.0.0.1:{port}:{port}"]\n')
+        subnet_file = local / "network-subnet"
+        if subnet_file.exists():
+            subnet = ipaddress.IPv4Network(subnet_file.read_text().strip())
+            with config.open("a") as stream:
+                stream.write(
+                    f"networks:\n  default:\n    ipam:\n      config:\n        - subnet: {subnet}\n"
+                )
+        base = root / "compose.yaml"
+        return dict(
+            os.environ,
+            COMPOSE_PROJECT_NAME=project,
+            COMPOSE_FILE=str(base) + os.pathsep + str(config),
+            WM_BASE_URL=f"http://127.0.0.1:{port}",
+        ), port
     files = [
         path
         for path in compose_label("config_files").split(",")
         if path and Path(path) != config
     ]
     base = os.pathsep.join(files) or "compose.yaml"
-    return dict(os.environ, COMPOSE_FILE=base + os.pathsep + str(config))
+    return dict(
+        os.environ,
+        COMPOSE_PROJECT_NAME=project,
+        COMPOSE_FILE=base + os.pathsep + str(config),
+    ), port
 
 
 def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None:
@@ -239,10 +276,12 @@ def sync_registered(hub: Path) -> None:
         ) from exc
 
 
-def launch(hub: Path, *, upgrade: bool = False) -> None:
+def launch(hub: Path, *, upgrade: bool = False) -> str:
     try:
         root = checkout(hub=hub, upgrade=upgrade)
-        env = compose_environment(root)
+        (root / ".local").mkdir(mode=0o700, exist_ok=True)
+        local = local_sources(root, hub)
+        env, port = compose_environment(root, hub if local else None)
         binding = root / ".local/onboard-hub.json"
         binding.write_text(json.dumps(str(hub.resolve())))
         subprocess.run(
@@ -256,12 +295,18 @@ def launch(hub: Path, *, upgrade: bool = False) -> None:
             env=env,
             check=True,
         )
-        sync_portfolio(hub, root)
+        options = ("--port", str(port))
+        if local:
+            options += ("--local-checkouts",)
+            click.echo(
+                "Workers read local startup checkouts. GitHub publishing requires separate authorization."
+            )
+        sync_portfolio(hub, root, options)
     except (OSError, subprocess.CalledProcessError) as exc:
         raise click.ClickException(
             "Local Factory setup failed. Check Docker, GitHub access and the error above, then repeat onboarding."
         ) from exc
-    click.echo(
-        f"Factory ready: {LOCAL_URL}. Choose your model provider in the browser."
-    )
-    webbrowser.open(LOCAL_URL + "/?setup=model")
+    url = f"http://127.0.0.1:{port}"
+    click.echo(f"Factory ready: {url}. Choose your model provider in the browser.")
+    webbrowser.open(url + "/?setup=model")
+    return url

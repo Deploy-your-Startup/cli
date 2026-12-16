@@ -1125,3 +1125,126 @@ def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch, insta
         assert git(root, "rev-parse", "HEAD").stdout.strip() == current
     assert (data / "owner-data").read_text() == "saved"
     assert json.loads(binding.read_text()) == str(hub.resolve())
+
+
+def test_recreate_after_deleting_portfolio(workspace):
+    source, destination = workspace
+    assert initialize(workspace).returncode == 0
+    destination.rename(source.parent / "archived")
+    result = initialize(workspace)
+    assert result.returncode == 0, result.stderr
+    assert (destination / "projects.yaml").is_file()
+
+
+def test_agent_onboarding_requires_budget_before_setup(tmp_path):
+    result = cli(
+        tmp_path,
+        "factory",
+        "onboard",
+        "--yes",
+        "--project-dir",
+        str(tmp_path / "new"),
+        "--base-domain",
+        "hello.example.com",
+    )
+    assert result.returncode != 0 and "--max-monthly-cost" in result.stderr
+    assert not (tmp_path / "new").exists()
+
+
+def test_second_portfolio_keeps_primary_and_guides_first_app(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from cli import bootstrap_command, factory_app
+    from cli.startup import cli as entrypoint
+
+    primary = Path.home() / ".local/share/startup/factory-app"
+    (primary / ".local").mkdir(parents=True)
+    marker = primary / ".local/onboard-hub.json"
+    marker.write_text(json.dumps(str(tmp_path / "primary")))
+    hub = tmp_path / "second"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    (hub / "projects.yaml").write_text("projects: []\n")
+    key = hashlib.sha256(str(hub.resolve()).encode()).hexdigest()
+    root = primary.parent / "instances" / key
+    (root / "scripts").mkdir(parents=True)
+    git(root, "init", "-b", "main")
+    git(
+        root,
+        "remote",
+        "add",
+        "origin",
+        f"https://github.com/{factory_app.REPOSITORY}.git",
+    )
+    (root / "scripts/start-compose.py").write_text(
+        "import os,pathlib\npathlib.Path('.local/project').write_text(os.environ['COMPOSE_PROJECT_NAME'])\n"
+    )
+    git(root, "add", ".")
+    git(
+        root,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-m",
+        "fixture",
+    )
+    monkeypatch.setattr(
+        factory_app, "REVISION", git(root, "rev-parse", "HEAD").stdout.strip()
+    )
+    for name, cmd in {
+        "docker": "exit 1",
+        "gh": "echo owner",
+        "uv": 'echo "$@" > .local/import',
+    }.items():
+        tool = tmp_path / name
+        tool.write_text("#!/bin/sh\n" + cmd + "\n")
+        tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    monkeypatch.delenv("FACTORY_GITHUB_TOKEN", raising=False)
+    opened = []
+    monkeypatch.setattr(factory_app.webbrowser, "open", opened.append)
+    plans = []
+
+    def capture(options):
+        plans.append(options)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(bootstrap_command, "run_bootstrap", capture)
+    runner = CliRunner()
+    args = ["factory", "onboard", "--project-dir", str(hub)]
+    for extra, answers in [
+        ([], "app.example.com\n"),
+        (["--yes", "--base-domain", "app.example.com", "--max-monthly-cost", "25"], ""),
+    ]:
+        result = runner.invoke(entrypoint, args + extra, input=answers)
+        assert result.exit_code == 0, (result.output, result.exception)
+    assert [plan.assume_yes for plan in plans] == [False, True]
+    assert all(
+        plan.domain_owned
+        and plan.cheapest_available
+        and plan.factory_defaults
+        and plan.project_name == "app"
+        and plan.provider == "hetzner"
+        for plan in plans
+    )
+    assert plans[1].max_monthly_cost == "25"
+    port = (root / ".local/ui-port").read_text()
+    assert int(port) > 8787 and opened == [f"http://127.0.0.1:{port}/?setup=model"] * 2
+    assert f"--port {port} --local-checkouts" in (root / ".local/import").read_text()
+    assert (root / ".local/project").read_text() == "startup-factory-" + key[:16]
+    config = (root / ".local/onboard-compose.yaml").read_text()
+    assert f"127.0.0.1:{port}:{port}" in config and "read_only: true" in config
+    assert json.loads(marker.read_text()) == str(tmp_path / "primary")
+    assert not (primary / ".local/project").exists()
+    (hub / "projects.yaml").write_text(
+        "projects: [{name: app, repo: 'https://github.com/owner/app.git'}]\n"
+    )
+    assert runner.invoke(entrypoint, args).exit_code == 0
+    assert len(plans) == 2
