@@ -316,6 +316,28 @@ Removal asks for confirmation and preserves projects, stored Vault passwords and
 cloud resources. Servers continue running and billing until you remove them
 separately. Installations made directly with uv are managed with `uv tool uninstall deploy-your-startup-cli`; the website uninstaller handles its own installations.
 
+## Use project skills locally
+
+From the startup Git root, commit `factory.yaml`, `startup-interface.yaml`
+and your skill package first. Git and uv fetch the pinned Factory engine and
+Python dependencies on first use. No running Hub or Windmill service is required.
+
+```sh
+startup factory skills list
+startup factory skills activate grill-me
+startup factory skills read grill-me references/export.md
+startup factory actions list
+startup factory actions run scripts.policy
+startup factory skills list --station implement
+```
+
+Replace the example IDs with entries from the list. The default station is
+`specify`. Both `grill-me` and `skills.grill-me` select the same package.
+Each invocation prints JSON independently. Reads use HEAD. Review commands
+before running them. Actions execute trusted code in the working tree with
+your local permissions and return its exit status. They grant no approval.
+Use `startup skills` for installing general coding agent instructions.
+
 ## Working with coding agents
 
 Open the generated repository in your coding agent and let it read `AGENTS.md`.

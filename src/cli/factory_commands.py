@@ -12,7 +12,7 @@ from pathlib import Path
 import click
 import yaml
 
-from cli import factory_app
+from cli import factory_app, factory_harness
 from cli import wizard_output as ui
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
@@ -308,6 +308,10 @@ def initialize_factory(
 @click.group()
 def factory():
     """Create your local startup portfolio and reusable agent workspace."""
+
+
+factory.add_command(factory_harness.skills)
+factory.add_command(factory_harness.actions)
 
 
 @factory.command("init")
