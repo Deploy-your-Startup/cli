@@ -316,6 +316,53 @@ Removal asks for confirmation and preserves projects, stored Vault passwords and
 cloud resources. Servers continue running and billing until you remove them
 separately. Installations made directly with uv are managed with `uv tool uninstall deploy-your-startup-cli`; the website uninstaller handles its own installations.
 
+## Startup Factory commands
+
+Use `startup factory` to manage a portfolio of startups or work with one
+startup's skills and actions. For guided setup, start with `startup factory onboard`.
+If you already have a startup checkout and want to inspect its skills, go
+straight to its Git root and run `startup factory skills list`.
+
+| Command | When to use it | Where to run it |
+| --- | --- | --- |
+| `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
+| `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory status` | Inspect saved setup progress and files. | Anywhere. Defaults to the latest saved workspace. |
+| `startup factory register projects/startups/my-app` | Add an existing Git checkout with a GitHub origin to the registry. | Run this example from the portfolio root. |
+| `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
+| `startup factory actions list` | See allowed actions, then use `run` to execute a reviewed command locally. | Startup Git root. |
+
+For local commands, `startup-interface.yaml` declares packages and commands.
+`factory.yaml` selects which ones a station can use. Append `--station implement`
+to inspect implementation instead of the default `specify` station. Local
+commands work without a running Hub. Use the Hub to manage orders and approvals.
+
+See [workspace setup](#your-startup-factory), [Hub setup and registration](#local-startup-factory-hub),
+[local examples](#use-project-skills-locally) and
+[ADR 0002](docs/adr/0002-factory-cli-responsibilities.md).
+
+## Use project skills locally
+
+From the startup Git root, commit `factory.yaml`, `startup-interface.yaml`
+and your skill package first. Git and uv fetch the pinned Factory engine and
+Python dependencies on first use. No running Hub or Windmill service is required.
+
+```sh
+startup factory skills list
+startup factory skills activate grill-me
+startup factory skills read grill-me references/export.md
+startup factory actions list
+startup factory actions run scripts.policy
+startup factory skills list --station implement
+```
+
+Replace the example IDs with entries from the list. The default station is
+`specify`. Both `grill-me` and `skills.grill-me` select the same package.
+Each invocation prints JSON independently. Reads use HEAD. Review commands
+before running them. Actions execute trusted code in the working tree with
+your local permissions and return its exit status. They grant no approval.
+Use `startup skills` for installing general coding agent instructions.
+
 ## Working with coding agents
 
 Open the generated repository in your coding agent and let it read `AGENTS.md`.
@@ -332,6 +379,7 @@ front; browser account setup may still require a person to sign in.
 
 | Command | Purpose |
 |---|---|
+| [`startup factory`](#startup-factory-commands) | Manage a Factory workspace and use project skills and actions locally |
 | `startup doctor` | Check local first-deploy prerequisites |
 | `startup evidence upload --pr <url> <image>...` | Push PR review screenshots to the private `evidence_repo` from the Factory `projects.yaml` (created on first use) and print Markdown links |
 | `startup lint-contract` | Check a project's `make.sh` format/lint contract and CI lint gate |
@@ -938,7 +986,7 @@ Shared-role sync alone cannot add these application pages or consent controls.
 
 The guided installer creates a local Factory before your first startup. Its
 versioned workspace includes an empty startup registry, public contribution
-repositories and optional Sprowi automation. CLI-only installation remains
+repositories and optional Factory Hub integration. CLI-only installation remains
 available without onboarding.
 
 ```bash
@@ -953,7 +1001,15 @@ using Homebrew when available, installs the declared
 mise runtimes and clones public tooling. Without Homebrew it prints the missing
 prerequisites; install them and rerun with the same folder. Existing Factory files
 and applications are preserved. Cloud setup starts only after bootstrap's plan
-and approval. Sprowi remains optional and requires separate engine credentials.
+and approval. Optional discovery runs in Factory Hub and needs separate engine credentials.
+
+For an existing Factory, pause old discovery schedules, save a private backup
+including ignored files and review the [migration guide](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/v2026.12.13.8/docs/sprowi.md).
+From the clean portfolio directory run `startup factory onboard --project-dir . --upgrade-hub`
+first. It imports the local history without starting a discovery run. Then preview
+`startup template update --version v0.1.43 --dry-run` and apply it without
+`--dry-run`. Finish with the guide's finalization step. Back up
+`.factory-hub/` privately on each machine. Only enable one schedule.
 
 The Factory becomes its own Git repository with a first commit of its files.
 Onboarding then offers to back it up to a private GitHub repository named after
@@ -1036,9 +1092,36 @@ provisions and deploys. Shared roles, Vault and namespace configuration follow
 the other full-stack templates. Public launch still requires reviewed access
 control, operator/privacy details, backups and verification.
 
-### Local Factory app pilot
+### Local Startup Factory Hub
 
-For GitHub accounts with access to the private Factory app, guided onboarding starts the pinned application using Docker Compose. Select your existing Factory folder to import its startup repositories. Each connected repository appears under **Deine Factories**. Select the Factory and open **Neuer Auftrag** to see its repository in the order form.
+Start Docker with Compose and run `startup factory onboard`. On a fresh
+installation Docker downloads the public [Windmill OSS image](https://github.com/Deploy-your-Startup/startup-factory-hub/blob/main/WINDMILL-SOURCE.md)
+for your processor. It builds the worker environment locally. Once the
+[Hub](http://127.0.0.1:8787) opens, choose a model provider.
+
+In the Hub, choose **Gelände** to see all factories on one floor. Zoom with
+the mouse wheel or a pinch gesture, drag to move around, and press **0** to
+fit all factories. **Zum Board** returns to your custom arrangement.
+
+To upgrade from either of the two previous CLI releases, finish active jobs,
+update the CLI and run
+`startup factory onboard --upgrade-hub` from your existing Factory folder.
+Select the same folder. The CLI checks the repository and revision, preserves
+local changes by stopping if the checkout is dirty, and restarts the Hub
+using its existing data directory and database volume. Other revisions
+require manual review.
+
+New application templates include `startup-interface.yaml` for the commands
+and documents a startup provides and `factory.yaml` for station settings.
+The portfolio's `factory.yaml` supplies shared defaults. Onboard again after
+changing those defaults. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md)
+before the first run.
+
+In the Factory designer, open **Linie bearbeiten** to preview a split build or
+add a second reviewer. Save to apply the line to future orders in that Factory.
+Orders already running retain their original settings. The owner approves
+the plan before implementation. Checks and at least one review are required
+before handoff.
 
 From the portfolio folder, register a startup already cloned under `projects/startups`:
 

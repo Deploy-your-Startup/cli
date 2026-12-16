@@ -12,7 +12,7 @@ from pathlib import Path
 import click
 import yaml
 
-from cli import factory_app
+from cli import factory_app, factory_harness
 from cli import wizard_output as ui
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
@@ -21,7 +21,7 @@ from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
 FACTORY_TEMPLATE = "https://github.com/Deploy-your-Startup/startup-factory-template.git"
-FACTORY_VERSION = "v0.1.40"
+FACTORY_VERSION = "3b16205b79af9909207faeecbd3d3daf043b6b40"
 MARKER = ".startup-factory.yml"
 
 
@@ -301,13 +301,17 @@ def initialize_factory(
                 "Back up privately on GitHub: startup factory init --github "
                 f"--project-dir {shlex.quote(str(destination))}"
             )
-        ui.info("Sprowi is optional: mise exec -- ./scripts/init.sh --with-sprowi")
+        ui.info("Manage discovery and feature runs in Factory Hub.")
     return destination
 
 
 @click.group()
 def factory():
     """Create your local startup portfolio and reusable agent workspace."""
+
+
+factory.add_command(factory_harness.skills)
+factory.add_command(factory_harness.actions)
 
 
 @factory.command("init")
@@ -371,6 +375,11 @@ def status(project_dir: Path | None):
 @click.option(
     "--resume", is_flag=True, help="Resume the saved Factory and continue onboarding."
 )
+@click.option(
+    "--upgrade-hub",
+    is_flag=True,
+    help="Upgrade a clean previous Hub checkout in place and restart it with existing data.",
+)
 @click.pass_context
 def onboard(
     ctx: click.Context,
@@ -378,8 +387,9 @@ def onboard(
     source: str | None,
     version: str | None,
     resume: bool,
+    upgrade_hub: bool,
 ):
-    """Set up your Factory and open the local app for pilot accounts."""
+    """Set up your Factory and open the local Startup Factory Hub."""
     if resume:
         project_dir, source, version, _state = resume_plan(
             project_dir, source, version, True
@@ -411,8 +421,12 @@ def onboard(
     ):
         registry_document(existing)
         if factory_app.available():
-            factory_app.launch(existing)
+            factory_app.launch(existing, upgrade=upgrade_hub)
             return
+    if upgrade_hub:
+        raise click.ClickException(
+            "Select an existing Factory with an accessible Hub to upgrade."
+        )
     try:
         destination = initialize_factory(
             project_dir, source, version, True, show_next_steps=False, github=True

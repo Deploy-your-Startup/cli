@@ -1,4 +1,4 @@
-"""Start the pinned private Factory pilot for GitHub accounts with access."""
+"""Start the pinned Startup Factory Hub."""
 
 import hashlib
 import json
@@ -14,8 +14,19 @@ import yaml
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "4ad95de327f1506a18bd1c229a774967b1a9562b"
-PLAYBOOK_REVISION = "0199416526300f77a23e399a2026e8d2d3d23351"
+REVISION = "794f84427976ef6baf93c11478b37391bee1596c"
+# Only Hub revisions pinned by these CLI releases can be upgraded in place.
+UPGRADE_FROM = frozenset(
+    {
+        "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
+        "4ad95de327f1506a18bd1c229a774967b1a9562b",  # v0.1.63
+        "9b36660bd04111f2ed3cb51a1c1b7d12002dbf4c",  # v0.1.64
+    }
+)
+UPGRADE_HINT = (
+    "Run startup factory onboard --upgrade-hub from your existing Factory folder "
+    "to upgrade the local Hub and keep its data."
+)
 LOCAL_URL = "http://127.0.0.1:8787"
 
 
@@ -42,6 +53,11 @@ def running_checkout() -> Path | None:
     if not directory:
         return None
     root = Path(directory)
+    verify_origin(root)
+    return root
+
+
+def verify_origin(root: Path) -> None:
     remote = subprocess.run(
         ["git", "-C", str(root), "remote", "get-url", "origin"],
         check=False,
@@ -57,7 +73,6 @@ def running_checkout() -> Path | None:
         raise click.ClickException(
             "A different local installation already owns the startup-factory Compose project."
         )
-    return root
 
 
 def available() -> bool:
@@ -75,8 +90,29 @@ def available() -> bool:
     return result.returncode == 0
 
 
-def checkout() -> Path:
+def upgrade_checkout(root: Path, previous: str) -> None:
+    verify_origin(root)
+    if subprocess.check_output(
+        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=root
+    ):
+        raise click.ClickException(
+            f"Hub checkout {root} has local changes. Existing files preserved."
+        )
+    for args in (
+        ["fetch", "--no-tags", f"https://github.com/{REPOSITORY}.git", REVISION],
+        ["merge-base", "--is-ancestor", previous, REVISION],
+        ["checkout", "--no-overwrite-ignore", "--detach", REVISION],
+    ):
+        subprocess.run(["git", *args], cwd=root, check=True)
+
+
+def checkout(hub: Path, *, upgrade: bool = False) -> Path:
     root = running_checkout() or Path.home() / ".local/share/startup/factory-app"
+    binding = root / ".local/onboard-hub.json"
+    if binding.exists() and json.loads(binding.read_text()) != str(hub.resolve()):
+        raise click.ClickException(
+            "This local Factory is already connected to a different portfolio."
+        )
     if not root.exists():
         root.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
@@ -88,9 +124,13 @@ def checkout() -> Path:
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
     ).strip()
     if head != REVISION:
-        raise click.ClickException(
-            f"Factory checkout {root} must be at {REVISION}. Existing files preserved."
-        )
+        if head not in UPGRADE_FROM:
+            raise click.ClickException(
+                f"Factory checkout {root} must be at {REVISION}. Existing files preserved."
+            )
+        if not upgrade:
+            raise click.ClickException(UPGRADE_HINT)
+        upgrade_checkout(root, head)
     return root.resolve()
 
 
@@ -124,19 +164,6 @@ def compose_environment(root: Path) -> dict[str, str]:
     return dict(os.environ, COMPOSE_FILE=base + os.pathsep + str(config))
 
 
-def playbook(hub: Path, root: Path) -> Path:
-    if (hub / "factory.yaml").is_file():
-        return hub / "factory.yaml"
-    target = root / ".local" / f"portfolio-{PLAYBOOK_REVISION}.yaml"
-    if not target.is_file():
-        source = f"repos/Deploy-your-Startup/startup-factory-template/contents/template/factory.yaml?ref={PLAYBOOK_REVISION}"
-        content = subprocess.check_output(
-            ["gh", "api", source, "-H", "Accept: application/vnd.github.raw+json"]
-        )
-        target.write_bytes(content)
-    return target
-
-
 def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None:
     subprocess.run(
         [
@@ -150,8 +177,6 @@ def sync_portfolio(hub: Path, root: Path, options: tuple[str, ...] = ()) -> None
             "scripts/onboard-portfolio.py",
             "--hub",
             str(hub),
-            "--playbook",
-            str(playbook(hub, root)),
             *options,
         ],
         cwd=root,
@@ -179,6 +204,8 @@ def sync_registered(hub: Path) -> None:
             ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
         ).strip()
         if head != REVISION:
+            if head in UPGRADE_FROM:
+                raise ValueError(UPGRADE_HINT)
             raise ValueError("The connected Hub version differs from this CLI's pin")
         subprocess.run(
             [
@@ -212,18 +239,22 @@ def sync_registered(hub: Path) -> None:
         ) from exc
 
 
-def launch(hub: Path) -> None:
+def launch(hub: Path, *, upgrade: bool = False) -> None:
     try:
-        root = checkout()
+        root = checkout(hub=hub, upgrade=upgrade)
         env = compose_environment(root)
         binding = root / ".local/onboard-hub.json"
-        if binding.exists() and json.loads(binding.read_text()) != str(hub.resolve()):
-            raise click.ClickException(
-                "This local Factory is already connected to a different portfolio."
-            )
         binding.write_text(json.dumps(str(hub.resolve())))
         subprocess.run(
-            [sys.executable, "scripts/start-compose.py"], cwd=root, env=env, check=True
+            [
+                sys.executable,
+                "scripts/start-compose.py",
+                "--portfolio",
+                str(hub.resolve()),
+            ],
+            cwd=root,
+            env=env,
+            check=True,
         )
         sync_portfolio(hub, root)
     except (OSError, subprocess.CalledProcessError) as exc:

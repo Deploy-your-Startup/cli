@@ -132,6 +132,12 @@ def main():
         assert str(factory / "projects/startups/example-app") in text
         registry = yaml.safe_load((factory / "projects.yaml").read_text())
         assert registry["projects"] == []
+        workflow = yaml.safe_load((factory / "factory.yaml").read_text())
+        assert workflow["extends"] == "hub"
+        assert workflow["workflows"]["feature"]["stations"]["verify"]["checks"] == [
+            "checks.test"
+        ]
+        assert (factory / "scripts/factory-interface.py").is_file()
         for entry in registry["tooling"]:
             assert (factory / "projects/tooling" / entry["name"] / ".git").is_dir()
         answers = yaml.safe_load((factory / ".copier-answers.yml").read_text())
@@ -148,7 +154,7 @@ def main():
         assert answers["_src_path"] == FACTORY_TEMPLATE
         assert (home / ".agents/skills/deploy-your-startup/SKILL.md").is_file()
         assert not (factory / "projects/startups/example-app").exists()
-        assert "Sprowi (agent loop, beta) is not set up" in text
+        assert "Done! Projects are in" in text
 
         # The Factory is its own repository, backed up with its first commit.
         def history(path):
