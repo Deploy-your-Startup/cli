@@ -1100,6 +1100,13 @@ installation Docker downloads the public [Windmill OSS image](https://github.com
 for your processor. It builds the worker environment locally. Once the
 [Hub](http://127.0.0.1:8787) opens, choose a model provider.
 
+To enable a review slot for trusted projects, run
+`FACTORY_PREVIEW_PORT=18993 startup factory onboard --project-dir . --hub-only`.
+Choose a free loopback port per portfolio. The CLI remembers the port and starts
+the separate preview service from the installed worker image on subsequent
+onboarding runs. A terminal release action configured in the project can use
+this slot until product review or expiry. Use only synthetic data.
+
 Additional portfolios get separate Docker Compose projects, loopback ports,
 workers and storage. Use the URL printed by the CLI. Reopen an existing
 portfolio with `startup factory onboard --project-dir . --hub-only`.

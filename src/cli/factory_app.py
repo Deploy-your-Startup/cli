@@ -19,10 +19,11 @@ from cli.factory_instance import (
     select_root,
     source_mounts,
 )
+from cli.factory_preview import start_preview
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "c57ffcaf854643e471c4ad26358c18273aba48bb"
+REVISION = "fc1b6c6177076a40a40db5d95aee50e0d7bb0f73"
 # Multi-arch OSS binary built from the Hub's pinned Windmill source.
 WINDMILL_DIST = (
     "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
@@ -31,6 +32,7 @@ WINDMILL_DIST = (
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "c57ffcaf854643e471c4ad26358c18273aba48bb",  # Hub v2026.12.16.8
         "1d362f84ce4f7b5f1fdf00c872b373006ddc5889",  # v0.1.71
         "474eb7e562d3751d4b7a4dfcae0696f88b88183f",  # signed OSS gates
         "4875ffe6aeef2e2d102822f186985ceb5605a6ac",  # English Hub
@@ -333,6 +335,7 @@ def launch(hub: Path, *, upgrade: bool = False) -> str:
         binding = root / ".local/onboard-hub.json"
         binding.write_text(json.dumps(str(hub.resolve())))
         start_stack(root, hub, env, port, local)
+        start_preview(root, env)
         options = ("--port", str(port))
         if local:
             options += ("--local-checkouts",)
