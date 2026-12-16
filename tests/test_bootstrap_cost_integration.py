@@ -620,3 +620,24 @@ def test_invalid_caps_fail_at_real_cli_boundary(tmp_path, amount):
     assert result.returncode == 2
     assert "--max-monthly-cost" in result.stderr
     assert "non-negative decimal" in result.stderr
+
+
+def test_factory_resume_uses_sealed_token_after_failed_push(
+    tmp_path, provider, monkeypatch, capsys
+):
+    from cli.vault.process import encrypt
+    from cli.wizard.steps.hetzner import HetznerStep
+
+    ctx = project(tmp_path, factory_defaults=True)
+    ctx.hetzner_token = None
+    password = "synthetic-retry-password"
+    monkeypatch.setenv("STARTUP_VAULT_PASSWORD", password)
+    encrypted = encrypt(b"synthetic-retry-token", password)
+    target = ctx.deployment_dir / "hcloud_token_production"
+    target.write_bytes(encrypted)
+    assert HetznerStep().check(ctx)
+    assert provider["requests"] == [
+        ("/v1/servers?per_page=1", "Bearer synthetic-retry-token")
+    ]
+    assert target.read_bytes() == encrypted
+    assert "synthetic-retry-token" not in capsys.readouterr().out

@@ -41,7 +41,7 @@ def _github_runs(repo: str, workflow: str) -> list[dict]:
         ) from None
 
 
-def _server_address(project: Path, project_name: str) -> tuple[str, str | None] | None:
+def project_token(project: Path) -> str:
     token_file = project / "deployment/hcloud_token_production"
     if not token_file.is_file():
         raise click.ClickException(
@@ -65,9 +65,13 @@ def _server_address(project: Path, project_name: str) -> tuple[str, str | None] 
         raise click.ClickException(
             "Cannot read the Hetzner token through startup. Check the project Keychain entry."
         )
+    return result.stdout.strip()
+
+
+def _server_address(token: str, project_name: str) -> tuple[str, str | None] | None:
     try:
         with httpx.Client(timeout=15) as client:
-            headers = {"Authorization": f"Bearer {result.stdout.strip()}"}
+            headers = {"Authorization": f"Bearer {token}"}
             # Use the load balancer when the deployment created one.
             for resource in ("load_balancers", "servers"):
                 response = client.get(
@@ -127,7 +131,7 @@ def verify_project(
         workflows.insert(0, "deploy-infrastructure.yml")
     deadline = time.monotonic() + timeout
     shown_ip = None
-    target = (server_ip, None) if server_ip else None
+    token = "" if server_ip else project_token(project)
     while True:
         problems = []
         failed = False
@@ -140,8 +144,7 @@ def verify_project(
                 problems.append(
                     f"Actions failed: {workflow} ({runs[0].get('conclusion')}) — {runs[0].get('html_url', '')}"
                 )
-        if not target:
-            target = _server_address(project, name)
+        target = (server_ip, None) if server_ip else _server_address(token, name)
         address, ipv6 = target if target else (None, None)
         if not address:
             problems.append("Server IP is not allocated yet.")

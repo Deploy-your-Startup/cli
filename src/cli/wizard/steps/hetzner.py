@@ -36,6 +36,22 @@ class HetznerStep(WizardStep):
         if ctx.hetzner_token:
             return False
 
+        # A first push can fail after bootstrap has sealed and removed the temporary token.
+        if (
+            ctx.factory_defaults
+            and (ctx.deployment_dir / "hcloud_token_production").is_file()
+        ):
+            from cli.verification import project_token
+
+            token = project_token(ctx.project_dir)
+            if not validate_hetzner_token(token):
+                raise click.ClickException(
+                    "Check the existing project token before resuming."
+                )
+            ctx.hetzner_token = token
+            ui.skip_indicator("Verified the encrypted project token")
+            return True
+
         if not token_exists():
             return False
 
