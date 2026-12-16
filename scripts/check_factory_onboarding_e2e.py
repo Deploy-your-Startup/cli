@@ -132,12 +132,13 @@ def main():
         assert str(factory / "projects/startups/example-app") in text
         registry = yaml.safe_load((factory / "projects.yaml").read_text())
         assert registry["projects"] == []
-        workflow = yaml.safe_load((factory / "factory.yaml").read_text())
-        assert workflow["extends"] == "hub"
-        assert workflow["workflows"]["feature"]["stations"]["verify"]["checks"] == [
-            "checks.test"
-        ]
-        assert (factory / "scripts/factory-interface.py").is_file()
+        # Workflow selection lives in each startup. New registry workspaces
+        # only supply the helper that creates a project's initial contract.
+        assert not (factory / "factory.yaml").exists()
+        assert not (factory / "factory-interface.yaml").exists()
+        helper = factory / "scripts/factory-interface.py"
+        assert helper.is_file()
+        assert "factory-interface.yaml" in helper.read_text()
         for entry in registry["tooling"]:
             assert (factory / "projects/tooling" / entry["name"] / ".git").is_dir()
         answers = yaml.safe_load((factory / ".copier-answers.yml").read_text())
