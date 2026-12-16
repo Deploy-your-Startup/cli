@@ -22,11 +22,12 @@ from cli.factory_instance import (
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "2213548ae2ddd7a0ea861e43fe5545343785a11e"
-# Allow upgrades from the previous CLI pin and released desktop Hub builds.
+REVISION = "69a7aead877ec81c43f86ce484ac2db88c24e6ab"
+# Allow upgrades from prior CLI pins and published desktop Hub revisions.
 UPGRADE_FROM = frozenset(
     {
-        "794f84427976ef6baf93c11478b37391bee1596c",  # CLI v0.1.68
+        "1ed1dafbda9b23060b7427c49dffedaffa9628ca",  # Default provider models
+        "794f84427976ef6baf93c11478b37391bee1596c",  # v0.1.67 and v0.1.68
         "923c62daded4facabc944b09aeb745ec6444e7ef",  # Hub v2026.12.16.2
         "d4db51526170a2928513f4f7e743422affd944a1",  # v0.1.65
         "4ad95de327f1506a18bd1c229a774967b1a9562b",  # v0.1.63

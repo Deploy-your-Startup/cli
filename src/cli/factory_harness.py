@@ -7,10 +7,10 @@ from pathlib import Path
 
 import click
 
-from cli.factory_app import REPOSITORY
+from cli.factory_app import REPOSITORY, REVISION
 
-# Hub v2026.12.15.7. Updating the desktop Hub is a separate, explicit operation.
-ENGINE = "9e28a01b3a90e1dc5e9c2b714580b5cfbddec33e"
+# Local commands and the installed Hub must accept the same station settings.
+ENGINE = REVISION
 
 
 def engine_path() -> Path:
