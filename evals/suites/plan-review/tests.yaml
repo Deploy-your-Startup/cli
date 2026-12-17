@@ -1,4 +1,4 @@
-- description: Optional test coverage after correction
+- description: 1 Optional test coverage after correction
   vars:
     expected: pass
     request: >-
@@ -8,7 +8,7 @@
   assert: &checks
     - {type: python, value: 'file://checks.py:outcome'}
     - {type: llm-rubric, value: 'file://rubrics/review.txt'}
-- description: A mandatory requirement remains broken
+- description: 2 A mandatory requirement remains broken
   vars:
     expected: revise
     request: >-
