@@ -38,7 +38,10 @@ mise run test-vault
   repositories (`tests/test_sync_versioning_integration.py`).
 - SSH commands run against a real SSH server in a local Docker container; only
   Kubernetes gets a stand-in (`tests/test_shared_cluster_data_integration.py`).
-- A change to expected coding-agent behavior needs a behavioral evaluation.
+- Cover agent behavior changes with evaluations. Preview only by default.
+  Each live run (including controls and retries) requires explicit owner approval
+  of scope, models and token budget. Use the budgeted runner. Never auto-resume.
+  The full matrix requires a separate explicit request and `--confirm-matrix`.
 - Replace a nearby unit test of a routine helper with an integration scenario.
 
 ## Repository workflow
