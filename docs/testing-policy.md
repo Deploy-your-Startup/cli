@@ -43,12 +43,12 @@ behavioral evaluation in the [shared Promptfoo suite](../evals/README.md).
 - Use deterministic assertions for files and other verifiable outcomes, and
   `llm-rubric` only for meaning in free text.
 - Give every rubric an accepted and a rejected reply in `judge-controls.yaml`.
-- Verify that the evaluation detects the targeted failure: compare with the
-  previous instruction and a deliberately faulty one. Report honestly when the
-  agent already behaved well without the change.
-- Run three repeats for Claude Code and Codex where available. Put passes per
-  scenario, models, judge and every skipped agent or scenario in the pull request.
-  A skipped evaluation is unverified, not a pass.
+- Preview first. Every live run, including controls and retries, requires
+  explicit owner approval of scope, models and token budget. Use the budgeted
+  runner. Never wait for quota resets or restart automatically.
+- The full matrix needs a separate explicit request and `--confirm-matrix`.
+  Record authorized comparisons, passes per scenario, models, consumption,
+  stops and unverified skips in the pull request.
 
 Changes that cannot affect agent behavior, such as fixing a typo, need none; say so.
 

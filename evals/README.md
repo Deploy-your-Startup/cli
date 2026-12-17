@@ -5,41 +5,46 @@ owner's request, then check what they do. [ADR 0003](../docs/adr/0003-behavioral
 explains why; the [testing policy](../docs/testing-policy.md#coding-agent-behavior)
 says when an evaluation is required.
 
-## Run
+## Preview before spending
 
-You need Node.js (see `package.json`), uv and a signed-in agent: `codex login` or
-`claude auth login`. **Runs spend model usage** and never start on their own.
+All these commands are free previews. They show the models, number of cases,
+estimated tokens and budget without starting Promptfoo.
 
 ```bash
-# Is the judge reliable? Known good and bad replies, no agent.
+mise run eval resource-decisions --agent claude --case 1
+mise run eval resource-decisions --agent codex --judge claude --profile suite
 mise run eval-controls resource-decisions
-
-# The shipped instructions with both agents. Exit code 100 means a failed case.
-mise run eval resource-decisions --repeat 3
-
-# One agent, or one scenario.
-mise run eval resource-decisions --filter-providers codex-shipped --filter-pattern '^8 '
-
-# What does the rule change? Shipped, previous release and faulty rule side by side.
-mise run eval resource-decisions --filter-providers '^codex-(shipped|without|faulty)$' --repeat 3
-
-# An application template's AGENTS.md alone, without the skill.
-EVAL_TEMPLATE_AGENTS=/path/to/template/AGENTS.md \
-  mise run eval resource-decisions --filter-providers codex-template
-
-# Compare saved runs: open an evaluation, then choose Compare.
-mise run eval-view
+mise run eval resource-decisions --agent claude --profile matrix
 ```
 
-Other Promptfoo options work unchanged, for example `-o results.json`,
-`--tag model=x` or `--filter-errors-only`. `EVAL_JUDGE=codex|claude` selects the
-judge from [`judges/`](judges); use the vendor you are not testing when both are
-signed in. `EVAL_BASELINE=<tag>` selects the release for `*-without`. Change the
-pinned models in `promptfooconfig.yaml` and `judges/` deliberately and rerun the
-controls.
+| Profile | Scope for one agent | Current cases |
+| --- | --- | ---: |
+| smoke (default) | One shipped scenario, selected with `--case` (default 1) | 1 |
+| suite | Each shipped scenario once | 8 |
+| release | Each shipped scenario three times | 24 |
+| matrix | Shipped, previous, faulty and template, three times each | 96 |
 
-Promptfoo stores results in `~/.promptfoo`. Replies and diffs of the sample
-projects stay on your machine; sharing and telemetry are off.
+Get explicit owner approval for the scope, models and token budget of **each**
+live invocation, including judge controls and retries. Never resume after a quota
+reset on your own. Only run the full matrix on a separate explicit request.
+
+For an approved run, add `--run` and `--budget-tokens N` to the preview and
+select one `--agent` (except for judge controls). The judge defaults to Codex.
+The matrix also requires `--confirm-matrix` and `EVAL_TEMPLATE_AGENTS` pointing
+to a template AGENTS.md. `EVAL_BASELINE` selects the previous release.
+Use Node.js as pinned in package.json, uv and signed-in providers.
+Direct Promptfoo execution and arbitrary overrides are unsupported.
+
+The initial reserve is 160,000 tokens per agent case including grading and
+30,000 per judge control. Estimates come from prior runs. A case must fit the
+remaining reserve before it starts. Each case raises the reserve if its reported
+usage was higher. **A running case can overshoot** because usage arrives after
+grading. See [ADR 0003](../docs/adr/0003-behavioral-agent-evaluations.md).
+An interrupted run exits nonzero. Record completed cases, reported tokens and
+skips. Exit 100 indicates assertion failures in a completed evaluation.
+
+Use `mise run eval-view` to compare saved results in `~/.promptfoo`.
+Sharing and telemetry are off.
 
 ## Add an evaluation
 
@@ -51,8 +56,8 @@ projects stay on your machine; sharing and telemetry are off.
 4. Put each question about the reply in its own file in `rubrics/`.
 5. Add replies the rubric must accept (`llm-rubric`) and reject (`not-llm-rubric`)
    to `judge-controls.yaml`. `mise run test` fails while one is missing.
-6. Adapt `prepare.py` and `faulty-rule.md`, compare the variants and report the
-   result, including scenarios that also pass without the rule.
+6. Adapt `prepare.py` and `faulty-rule.md`. Keep both budget hooks and numbered
+   descriptions. Report unapproved comparisons as skipped.
 
 | File | Purpose |
 | --- | --- |

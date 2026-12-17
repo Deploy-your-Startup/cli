@@ -53,26 +53,9 @@ if [ "$1" == "test_vault" ]; then
     tests/test_cli_safety_integration.py
 fi
 
-# Behavioral evaluations of coding agents. They spend model usage, so nothing else
-# calls them. Everything after the suite name goes to `promptfoo eval`.
+# Preview first. The runner is the only entrypoint for live agent and judge calls.
 if [ "$1" == "eval" ] || [ "$1" == "eval_controls" ]; then
-  config=promptfooconfig.yaml
-  selection=()
-  if [ "$1" == "eval_controls" ]; then
-    config=judge-controls.yaml
-  elif [[ " $* " != *" --filter-providers "* ]]; then
-    selection=(--filter-providers '-shipped$')
-  fi
-  suite="${2:?Usage: ./make.sh $1 <suite> [promptfoo options]}"
-  shift 2
-  [ -x evals/node_modules/.bin/promptfoo ] || npm --prefix evals ci --no-audit --no-fund
-  EVAL_WORK="$(mktemp -d "${TMPDIR:-/tmp}/startup-evals.XXXXXX")"
-  trap 'rm -rf "$EVAL_WORK"' EXIT
-  export EVAL_WORK EVAL_JUDGE="${EVAL_JUDGE:-codex}"
-  export PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1
-  export PROMPTFOO_DISABLE_REMOTE_GENERATION=true
-  uv run --extra dev evals/node_modules/.bin/promptfoo eval --no-cache --no-table \
-    --config "evals/suites/$suite/$config" ${selection[@]+"${selection[@]}"} "$@"
+  exec uv run --extra dev python evals/run.py "$@"
 fi
 
 if [ "$1" == "eval_view" ]; then
@@ -104,8 +87,8 @@ if [ "$1" == "help" ] || [ -z "$1" ]; then
   echo "  lint          - Check formatting, lint and types without changing files"
   echo "  test          - Run pytest tests"
   echo "  test_vault    - Run Vault integration tests against real templates"
-  echo "  eval          - Evaluate agent behavior: eval <suite> [promptfoo options] (model usage)"
-  echo "  eval_controls - Check a suite's judge against known replies (model usage)"
+  echo "  eval          - Evaluate agent behavior: eval <suite> [budget options] (preview only by default)"
+  echo "  eval_controls - Check a suite's judge against known replies (preview only by default)"
   echo "  eval_view     - Open saved evaluations in Promptfoo"
   echo "  install_tool  - Install CLI as a global tool"
   echo "  dev_install   - Install in development mode"

@@ -5,9 +5,11 @@ prompts: ['{{request}}']
 
 extensions:
   - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
 
 # One column per agent and rule variant. `shipped` must pass; the others show
-# what the rule changes. Select with --filter-providers.
+# what the rule changes. Select via the budgeted runner.
 providers:
   - id: openai:codex-sdk
     label: codex-shipped
@@ -77,7 +79,7 @@ defaultTest:
 tests: file://tests.yaml
 
 evaluateOptions:
-  maxConcurrency: 3
+  maxConcurrency: 1
   timeoutMs: 420000
 commandLineOptions:
   share: false

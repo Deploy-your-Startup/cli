@@ -11,11 +11,11 @@ run = "./make.sh format"
 run = "./make.sh test_vault"
 
 [tasks.eval]
-description = "Evaluate coding-agent behavior: mise run eval <suite> (spends model usage)"
+description = "Preview coding-agent behavior checks without model calls"
 run = "./make.sh eval"
 
 [tasks.eval-controls]
-description = "Check a suite's judge against known replies (spends model usage)"
+description = "Preview judge controls without model calls"
 run = "./make.sh eval_controls"
 
 [tasks.eval-view]

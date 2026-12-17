@@ -6,11 +6,13 @@ prompts: ['{{reply}}']
 providers: [echo]
 extensions:
   - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
 defaultTest:
   options:
     provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
 evaluateOptions:
-  maxConcurrency: 3
+  maxConcurrency: 1
   timeoutMs: 180000
 commandLineOptions:
   share: false
