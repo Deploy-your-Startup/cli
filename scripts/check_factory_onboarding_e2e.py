@@ -132,12 +132,14 @@ def main():
         assert str(factory / "projects/startups/example-app") in text
         registry = yaml.safe_load((factory / "projects.yaml").read_text())
         assert registry["projects"] == []
-        workflow = yaml.safe_load((factory / "factory.yaml").read_text())
-        assert workflow["extends"] == "hub"
-        assert workflow["workflows"]["feature"]["stations"]["verify"]["checks"] == [
-            "checks.test"
-        ]
+        # New workspaces leave the process and its checks to each startup.
+        assert not (factory / "factory.yaml").exists()
         assert (factory / "scripts/factory-interface.py").is_file()
+        assert (
+            "docs/testing-policy.md#coding-agent-behavior"
+            in (factory / "AGENTS.md").read_text()
+        )
+        assert "Promptfoo" in (factory / "docs/testing-policy.md").read_text()
         for entry in registry["tooling"]:
             assert (factory / "projects/tooling" / entry["name"] / ".git").is_dir()
         answers = yaml.safe_load((factory / ".copier-answers.yml").read_text())

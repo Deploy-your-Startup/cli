@@ -1157,8 +1157,8 @@ require manual review.
 
 Application templates include `factory-interface.yaml` or `startup-interface.yaml` for the commands
 and documents a startup provides and `factory.yaml` for station settings.
-The portfolio's `factory.yaml` supplies shared defaults. Onboard again after
-changing those defaults. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md)
+Each startup owns its workflow. Existing portfolios may retain a root
+`factory.yaml`. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md)
 before the first run.
 
 In the Factory designer, open **Linie bearbeiten** to preview a split build or
