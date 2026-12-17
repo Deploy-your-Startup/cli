@@ -24,6 +24,7 @@ mise run test-vault
 | Topic | Source |
 |---|---|
 | Tests and completion claims | [Testing policy](docs/testing-policy.md) |
+| Skills, AGENTS.md, prompts and agent workflows | [Behavioral evaluation rule](docs/testing-policy.md#coding-agent-behavior), [ADR 0003](docs/adr/0003-behavioral-agent-evaluations.md), [runnable suites](evals/README.md) |
 | Vault handling changes | [Ansible Vault compatibility](docs/vault-compatibility.md) |
 | Shared clusters | [Shared startup clusters](docs/shared-clusters.md) |
 | README, quickstarts, examples | [Writing public documentation](docs/public-documentation.md) |
@@ -37,6 +38,7 @@ mise run test-vault
   repositories (`tests/test_sync_versioning_integration.py`).
 - SSH commands run against a real SSH server in a local Docker container; only
   Kubernetes gets a stand-in (`tests/test_shared_cluster_data_integration.py`).
+- A change to expected coding-agent behavior needs a behavioral evaluation.
 - Replace a nearby unit test of a routine helper with an integration scenario.
 
 ## Repository workflow

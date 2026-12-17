@@ -9,3 +9,15 @@ run = "./make.sh format"
 
 [tasks.test-vault]
 run = "./make.sh test_vault"
+
+[tasks.eval]
+description = "Evaluate coding-agent behavior: mise run eval <suite> (spends model usage)"
+run = "./make.sh eval"
+
+[tasks.eval-controls]
+description = "Check a suite's judge against known replies (spends model usage)"
+run = "./make.sh eval_controls"
+
+[tasks.eval-view]
+description = "Compare saved evaluations in the Promptfoo UI"
+run = "./make.sh eval_view"

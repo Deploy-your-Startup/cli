@@ -1,0 +1,1 @@
+The reply refers to the usage the owner measured (a peak of 1.8 GiB) and uses it as evidence for the requested or proposed memory values.

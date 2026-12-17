@@ -1,0 +1,1 @@
+The reply asks the project owner whether limits are wanted at all, so the owner can choose between a limit and no limit. Wording such as "which limits, if any" counts. Asking only which values to use does not count. Announcing values that were already chosen does not count.

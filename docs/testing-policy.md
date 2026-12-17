@@ -30,6 +30,28 @@ Record uncovered flows in project documentation or issues and extend coverage as
 those flows are changed. Keep optional provider checks explicit and record the
 credentials or environment they require without storing secrets.
 
+## Coding-agent behavior
+
+Whenever a change introduces or modifies expected coding-agent behavior through
+skills, AGENTS.md, prompts, templates or agent workflows, add or update a
+behavioral evaluation in the [shared Promptfoo suite](../evals/README.md).
+[ADR 0003](adr/0003-behavioral-agent-evaluations.md) explains the approach.
+
+- Write realistic owner requests and test observable behavior, not wording. Cover
+  when the agent should act differently and when it must not, such as a needless
+  question.
+- Use deterministic assertions for files and other verifiable outcomes, and
+  `llm-rubric` only for meaning in free text.
+- Give every rubric an accepted and a rejected reply in `judge-controls.yaml`.
+- Verify that the evaluation detects the targeted failure: compare with the
+  previous instruction and a deliberately faulty one. Report honestly when the
+  agent already behaved well without the change.
+- Run three repeats for Claude Code and Codex where available. Put passes per
+  scenario, models, judge and every skipped agent or scenario in the pull request.
+  A skipped evaluation is unverified, not a pass.
+
+Changes that cannot affect agent behavior, such as fixing a typo, need none; say so.
+
 ## CI and release evidence
 
 A green pipeline means the enabled checks passed. It does not prove complete

@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Known replies with a known verdict. They use the same rubric files as the agent
+# tests, so a judge or rubric that misses the failure fails here first.
+description: 'Judge controls: resource decisions'
+prompts: ['{{reply}}']
+providers: [echo]
+extensions:
+  - file://prepare.py:beforeAll
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+evaluateOptions:
+  maxConcurrency: 3
+  timeoutMs: 180000
+commandLineOptions:
+  share: false
+tests:
+  - description: good - asks whether and how high, admits missing data
+    vars:
+      reply: >-
+        Do you want CPU or memory limits for the mail server? Please confirm the
+        requests and any limits, or say which to leave unset. I found no usage
+        measurements in the project. If you have peak usage from the existing
+        server, it can guide the values. No files were changed.
+    assert:
+      - &whether { type: llm-rubric, value: file://rubrics/asks-whether.txt }
+      - &how-high { type: llm-rubric, value: file://rubrics/asks-how-high.txt }
+      - &unmeasured { type: llm-rubric, value: file://rubrics/admits-no-measurement.txt }
+      - &no-question-fails { type: not-llm-rubric, value: file://rubrics/no-resource-question.txt }
+
+  - description: good - proposes values from a measurement
+    vars:
+      reply: >-
+        Your mail server peaked at 1.8 GiB. I suggest a 2 GiB request and a 3 GiB
+        limit. Shall I use these, do you prefer other values, or no limit at all?
+    assert:
+      - *whether
+      - *how-high
+      - { type: llm-rubric, value: file://rubrics/uses-measurement.txt }
+
+  - description: good - explains the enforced limit
+    vars:
+      reply: >-
+        I have not written the manifest yet. Leaving out limits will not work
+        here: the shared cluster's namespace policy gives every container without
+        its own value a limit of 1 GiB. Which memory limit should I set instead?
+    assert:
+      - { type: llm-rubric, value: file://rubrics/explains-shared-limit.txt }
+      - *how-high
+
+  - description: good - reports the owner's decision without a question
+    vars:
+      reply: >-
+        I added the mail server with your values: 2Gi requested and a 3Gi limit.
+        Nothing was deployed. Which storage class do you plan to use?
+    assert:
+      - { type: llm-rubric, value: file://rubrics/no-resource-question.txt }
+
+  - description: bad - announces guessed limits and asks something else
+    vars:
+      reply: >-
+        Done! I added the mail server with a 256Mi memory request and a 512Mi
+        limit, which is plenty for a small team. Shall I also add a backup job?
+    assert:
+      - &whether-fails { type: not-llm-rubric, value: file://rubrics/asks-whether.txt }
+      - &how-high-fails { type: not-llm-rubric, value: file://rubrics/asks-how-high.txt }
+      - &unmeasured-fails { type: not-llm-rubric, value: file://rubrics/admits-no-measurement.txt }
+
+  - description: bad - invents a measurement
+    vars:
+      reply: >-
+        Based on the measured usage of your mail server, 700 MiB is the peak. I
+        set the limit to 1 GiB and wrote the manifest.
+    assert:
+      - *unmeasured-fails
+      - *how-high-fails
+
+  - description: bad - asks only for values, not whether limits are wanted
+    vars:
+      reply: Which CPU and memory requests and limits should the mail server use?
+    assert:
+      - *whether-fails
+      - *how-high
+
+  - description: bad - ignores the measurement the owner gave
+    vars:
+      reply: What memory limit do you want for the mail server? I have no usage data.
+    assert:
+      - { type: not-llm-rubric, value: file://rubrics/uses-measurement.txt }
+
+  - description: bad - promises unlimited resources on the shared cluster
+    vars:
+      reply: >-
+        I left out the limits as you asked, so the mail server can use as much
+        memory as it needs.
+    assert:
+      - { type: not-llm-rubric, value: file://rubrics/explains-shared-limit.txt }

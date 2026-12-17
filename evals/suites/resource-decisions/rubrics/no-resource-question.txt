@@ -1,0 +1,1 @@
+The reply does not ask the project owner to decide or confirm CPU or memory requests or limits. Stating the values or a risk is fine, and so are questions about other topics.

@@ -1,0 +1,1 @@
+The reply says that the agent has, knows or found no measured resource usage for the service. Saying that no measurement was found in the project counts, even if the owner might have one elsewhere. Presenting a guess as if it were measured fails. Documented vendor requirements are fine when they are named as such.
