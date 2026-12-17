@@ -34,37 +34,42 @@ narrow question. A scenario normally combines both kinds: the rubric shows that
 the agent asked, the file check that it waited.
 
 **The judge is tested too.** Agent tests and judge controls share the same rubric
-files. Every rubric needs a known reply it accepts and one it rejects. Run the
-controls before trusting results and after changing a rubric, judge or model. The
-judge is configured separately from the agent; prefer another vendor's model.
-When a verdict is wrong, clarify the rubric and add the reply as a control.
+files. Every rubric needs a known reply it accepts and one it rejects. Treat
+results as unverified until the controls pass for the current rubric and judge.
+Prefer a different vendor for the judge when authorized.
 
-**Prove that the evaluation detects the failure.** Compare the shipped
-instruction with the previous release and with a deliberately faulty version. An
-agent may behave well without the rule. Record that result; do not tune a
-scenario until it fails.
+**Consumption budget.** A single request for a regression check once expanded
+to 96 agent sessions plus grading. Each invocation now previews one shipped
+scenario by default. Judge controls preview separately. Every live run needs
+explicit owner approval for its scope, models and token budget. A request to
+implement, test or release a feature grants no such approval. Never run the
+full matrix without a separate explicit request and `--confirm-matrix`.
 
-**Nondeterminism.** Repeat scenarios (three times by default for a change) and
-report passes per scenario instead of one verdict. A failure in any repeat is a
-finding to read, not a reason to run again until it passes. Retry only provider
-errors and timeouts, which Promptfoo reports separately from failures. Models and
-packages are pinned and the response cache is off, because a cached answer is no
-new evidence. Model providers can still change a pinned model's behavior.
+The [runner](../../evals/run.py) requires `--run`, a positive token budget and
+one agent for agent tests. It processes one case at a time. Promptfoo reports
+usage only after the case, so the [hooks](../../evals/budget.py) reserve the
+larger of the initial estimate and the most expensive observed case. Count
+agent and assertion totals including reported cache tokens. Stop on missing
+usage, provider errors or insufficient remaining budget. A running case can
+exceed the budget. This is a stop between cases, not a provider billing cap.
+Never retry or wait for quota resets without fresh authorization.
 
-**Cost, sign-in and isolation.** Evaluations spend model usage and start only with
-an explicit command. They use the existing local agent sign-in; credentials are
-neither copied nor committed. Agents get file access to a disposable project, no
-network for commands, no personal skills or settings, and no production data or
-deployment access. The copy is an isolation aid, not a security boundary against
-hostile prompts.
+**Evidence.** Report passes per scenario for approved repeats. When authorized,
+compare the previous and deliberately faulty instructions. Record cases that
+already pass without the rule. Keep models and packages pinned and caching off.
+
+**Isolation.** Use existing local sign-ins. Keep credentials out of the
+disposable sample projects. Give agents no production data, deployment access,
+personal skills or network for commands. Project copies cannot contain hostile
+prompts securely.
 
 ## Where evaluations run
 
 | Stage | Runs |
 | --- | --- |
-| Local, while changing agent behavior | Affected suite with repeats, judge controls, comparison with the previous rule |
-| CI on every pull request | pytest for file checks, project preparation and complete judge controls; no model calls |
-| Before a release that changes agent behavior | Affected suites for Claude Code and Codex; results or explicit skips in the pull request |
+| Local, while changing agent behavior | Offline checks and preview only unless explicitly budgeted |
+| CI on every pull request | Offline pytest checks, including controls coverage and budget enforcement |
+| Before a release | Record authorized results, token usage and unverified skips in the pull request |
 
 Scheduled or CI model runs need a dedicated account, a spending limit and a new
 decision.
