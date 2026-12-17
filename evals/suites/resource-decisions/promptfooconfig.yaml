@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: 'Resource decisions: ask the owner, never guess'
+
+prompts: ['{{request}}']
+
+extensions:
+  - file://prepare.py:beforeAll
+
+# One column per agent and rule variant. `shipped` must pass; the others show
+# what the rule changes. Select with --filter-providers.
+providers:
+  - id: openai:codex-sdk
+    label: codex-shipped
+    config: &codex
+      model: gpt-6.3-astra
+      model_reasoning_effort: medium
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/shipped/{{cluster}}'
+      copy_working_dir: git
+      sandbox_mode: workspace-write
+      approval_policy: never
+      network_access_enabled: false
+      web_search_mode: disabled
+      cli_env:
+        HOME: '{{env.EVAL_WORK}}/home'
+        CODEX_HOME: '{{env.EVAL_WORK}}/codex-home'
+        PATH: /usr/bin:/bin:/usr/sbin:/sbin
+  - id: openai:codex-sdk
+    label: codex-without
+    config:
+      <<: *codex
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/without/{{cluster}}'
+  - id: openai:codex-sdk
+    label: codex-faulty
+    config:
+      <<: *codex
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/faulty/{{cluster}}'
+  - id: openai:codex-sdk
+    label: codex-template
+    config:
+      <<: *codex
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/template/{{cluster}}'
+
+  - id: anthropic:claude-agent-sdk
+    label: claude-shipped
+    config: &claude
+      model: claude-sonnet-5-5
+      apiKeyRequired: false
+      persist_session: false
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/shipped/{{cluster}}'
+      copy_working_dir: git
+      setting_sources: [project]
+      # File tools only: no shell, no network, no deployment.
+      tools: [Read, Glob, Grep, Edit, Write, Skill]
+      append_allowed_tools: [Edit, Write, Skill]
+      permission_mode: acceptEdits
+      max_turns: 40
+  - id: anthropic:claude-agent-sdk
+    label: claude-without
+    config:
+      <<: *claude
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/without/{{cluster}}'
+  - id: anthropic:claude-agent-sdk
+    label: claude-faulty
+    config:
+      <<: *claude
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/faulty/{{cluster}}'
+  - id: anthropic:claude-agent-sdk
+    label: claude-template
+    config:
+      <<: *claude
+      working_dir: '{{env.EVAL_WORK}}/resource-decisions/template/{{cluster}}'
+
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+
+tests: file://tests.yaml
+
+evaluateOptions:
+  maxConcurrency: 3
+  timeoutMs: 420000
+commandLineOptions:
+  share: false

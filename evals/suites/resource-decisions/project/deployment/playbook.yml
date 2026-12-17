@@ -1,0 +1,8 @@
+---
+- hosts: hcloud_type_master
+  run_once: true
+  tasks:
+    - name: Deploy backend
+      include_role:
+        name: backend
+      tags: backend

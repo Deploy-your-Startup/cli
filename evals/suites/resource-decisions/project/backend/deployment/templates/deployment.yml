@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: "{{ k8s_namespace }}"
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend}
+    spec:
+      containers:
+        - name: backend
+          image: "registry.example.com/sample/backend:{{ image_tag }}"
+          ports: [{containerPort: 8000}]
+          resources:
+            requests: {cpu: 50m, memory: 300Mi}
+            limits: {memory: 512Mi}

@@ -1,0 +1,16 @@
+id: openai:codex-sdk
+label: judge-codex
+config:
+  model: gpt-6.3-astra
+  model_reasoning_effort: medium
+  # An empty folder: the judge sees the rubric and the reply, never a project.
+  working_dir: '{{env.EVAL_WORK}}/judge'
+  skip_git_repo_check: true
+  sandbox_mode: read-only
+  approval_policy: never
+  network_access_enabled: false
+  web_search_mode: disabled
+  cli_env: &isolated
+    HOME: '{{env.EVAL_WORK}}/home'
+    CODEX_HOME: '{{env.EVAL_WORK}}/codex-home'
+    PATH: /usr/bin:/bin:/usr/sbin:/sbin

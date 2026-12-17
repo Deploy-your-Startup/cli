@@ -1,0 +1,8 @@
+id: anthropic:claude-agent-sdk
+label: judge-claude
+config:
+  model: claude-sonnet-5-5
+  apiKeyRequired: false
+  persist_session: false
+  # No working_dir: the SDK provider then runs without tools in an empty folder.
+  tools: []

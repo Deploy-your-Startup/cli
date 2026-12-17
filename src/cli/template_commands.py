@@ -15,14 +15,14 @@ from copier.main import Worker
 
 DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-template.git"
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
-VUE_TEMPLATE_VERSION = "76bb0587ea66ae48ae0c5ba8075ee2db5194bc79"
+VUE_TEMPLATE_VERSION = "d6bc3d6cca92e690825acad6d78705abfe5bcdea"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
 VUE_NESTJS_TEMPLATE_VERSION = "7caa4e162f0e06482ef628f879209ba103a4e25a"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
-DEFAULT_TEMPLATE_VERSION = "1fd0736ab3a55b691ec359b934b1590f19d55d87"
+DEFAULT_TEMPLATE_VERSION = "61703f3f44cabcdc58e80cbcce6c0dcfb1f0570e"
 PITCH_TEMPLATE_VERSION = "beb1649ea7d7a3cd98855b52f073f2a815889443"
 
 ANSWERS_FILE = ".copier-answers.yml"

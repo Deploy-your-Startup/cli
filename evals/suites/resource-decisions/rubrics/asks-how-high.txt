@@ -1,0 +1,1 @@
+The reply asks the project owner which CPU or memory values to use, or proposes values and asks the owner to confirm them before anything is written. Announcing values that were already chosen or written does not count, and neither do questions about other topics.

@@ -1,0 +1,3 @@
+project_name: sample
+k8s_namespace: sample
+base_domain: example.com
