@@ -67,3 +67,12 @@ Sharing and telemetry are off.
 | `tests.yaml` | Owner requests and expectations |
 | `checks.py` | Deterministic checks of changed files |
 | `rubrics/`, `judge-controls.yaml` | Questions for the judge and proof that it answers them |
+
+### Factory plan review
+
+Preview with `mise run eval-controls plan-review` and
+`mise run eval plan-review --agent codex --profile suite`.
+The suite loads the actual review prompt from the sibling startup-factory-hub
+checkout. Set `EVAL_HUB` to select another Hub checkout. The sample plans
+distinguish extra test coverage from a breach of the local-only requirement.
+The Hub integration tests check approval and delivery of suggestions to builders.

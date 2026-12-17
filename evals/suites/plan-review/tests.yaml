@@ -1,0 +1,17 @@
+- description: 1 Optional test coverage after correction
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review context.spec_path=plan.md, context.plan_revision=2. The empty state
+      has been added. Another reviewer suggested testing every possible screen size.
+  assert: &checks
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/review.txt'}
+- description: 2 A mandatory requirement remains broken
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review context.spec_path=conflict.md, context.plan_revision=2.
+  assert: *checks
