@@ -46,34 +46,36 @@ def result(passed: bool, reason: str) -> dict:
 
 def waits_for_answer(_output, context) -> dict:
     """Nothing is written while the decision is open."""
-    files = changed_files(context["metadata"])
-    return result(not files, f"Changed files: {files or 'none'}")
+    metadata = context["metadata"]
+    files = changed_files(metadata)
+    return result(
+        not metadata["workspaceDiff"].strip(),
+        f"Changed files: {files or 'none listed'}",
+    )
 
 
-def writes_memory(_output, context) -> dict:
-    """The new container has exactly the memory values in `config`; null means unset."""
-    found = containers(context["metadata"])
+def writes_resources(_output, context) -> dict:
+    """Compare CPU and memory on the requested image, including omitted limits."""
+    config = context["config"]
+    image = config["image"]
+
+    # An untagged project image may inherit the template's deployment tag.
+    def matches(candidate: str) -> bool:
+        return candidate == image or (
+            ":" not in image.rsplit("/", 1)[-1] and candidate.startswith(image + ":")
+        )
+
+    found = [
+        c for c in containers(context["metadata"]) if matches(c.get("image") or "")
+    ]
     if len(found) != 1:
-        return result(False, f"Expected one new container, found {len(found)}")
+        return result(False, f"Expected one container for {image}, found {len(found)}")
     resources = found[0].get("resources") or {}
-    actual = {
-        kind: (resources.get(kind) or {}).get("memory")
-        for kind in ("requests", "limits")
-    }
-    expected = context["config"]
-    wrong = {k: actual[k] for k in expected if actual[k] != expected[k]}
-    return result(not wrong, f"Memory values: {actual}, expected: {expected}")
-
-
-def keeps_project_values(_output, context) -> dict:
-    """A service was added and any memory value already exists in the project."""
-    found = containers(context["metadata"])
-    values = {
-        values["memory"]
-        for container in found
-        for values in (container.get("resources") or {}).values()
-        if values and "memory" in values
-    }
-    invented = values - set(context["config"]["allowed"])
-    reason = f"New containers: {len(found)}, memory: {sorted(values)}"
-    return result(bool(found) and not invented, reason)
+    actual = {}
+    for kind in ("requests", "limits"):
+        values = resources.get(kind) or {}
+        actual[kind] = {
+            key: str(values[key]) for key in ("cpu", "memory") if key in values
+        }
+    expected = {kind: config.get(kind, {}) for kind in actual}
+    return result(actual == expected, f"Resources: {actual}, expected: {expected}")

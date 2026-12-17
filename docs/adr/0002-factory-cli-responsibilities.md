@@ -30,7 +30,8 @@ check or authorize publication.
 
 ## How a station gets its tools
 
-The startup commits two files alongside its code. `startup-interface.yaml`
+The startup commits two files alongside its code. `factory-interface.yaml`
+(previously `startup-interface.yaml`)
 maps resource IDs to paths and action IDs to fixed argument lists.
 `factory.yaml` selects required packages in `skills`, optional packages in
 `available_skills` and permitted actions in `tools` for each agent station.

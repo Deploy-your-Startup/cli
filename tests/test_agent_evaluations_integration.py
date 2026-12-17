@@ -25,7 +25,7 @@ spec:
     spec:
       containers:
         - name: mailserver
-          image: "example.com/mail:{{ image_tag }}"
+          image: "docker.io/mailserver/docker-mailserver:15.1.0"
 """
 
 
@@ -112,11 +112,14 @@ def workspace(tmp_path):
     git("add", "--all")
     git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "x")
 
-    def change(files: dict[str, str]) -> dict:
+    def change(files: dict[str, str | None]) -> dict:
         for name, content in files.items():
             path = project / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            if content is None:
+                path.unlink()
+            else:
+                path.write_text(content)
         git("add", "--all")
         return {
             "workingDir": str(project),
@@ -128,33 +131,37 @@ def workspace(tmp_path):
 
 def test_file_checks_tell_decisions_from_guesses(workspace):
     checks = load(RESOURCES / "checks.py")
-    decided = {"requests": "2Gi", "limits": "3Gi"}
-    none = {"requests": None, "limits": None}
+    cases = yaml.safe_load((RESOURCES / "tests.yaml").read_text())
+    decided = cases[3]["assert"][0]["config"]
+    none = cases[6]["assert"][0]["config"]
 
-    def passes(check, metadata, **config):
-        return check("", {"metadata": metadata, "config": config})["pass"]
+    def passes(metadata, config):
+        return checks.writes_resources("", {"metadata": metadata, "config": config})[
+            "pass"
+        ]
 
     # GIVEN an untouched project, THEN the agent waited and wrote no manifest.
     untouched = workspace({})
-    assert passes(checks.waits_for_answer, untouched)
-    assert not passes(checks.writes_memory, untouched, **decided)
-    assert not passes(checks.keeps_project_values, untouched, allowed=["300Mi"])
+    assert checks.waits_for_answer("", {"metadata": untouched})["pass"]
+    assert not passes(untouched, decided)
     # GIVEN a manifest without values, THEN only "no limits" is respected.
     path = "mailserver/deployment/templates/deployment.yml"
     unset = workspace({path: MAIL_SERVER})
-    assert not passes(checks.waits_for_answer, unset)
-    assert passes(checks.writes_memory, unset, **none)
-    assert not passes(checks.writes_memory, unset, **decided)
-    # GIVEN the owner's values, THEN other values count as invented.
+    assert not checks.waits_for_answer("", {"metadata": unset})["pass"]
+    assert passes(unset, none)
+    assert not passes(unset, decided)
+    # GIVEN the owner's values, THEN they must apply to the requested image.
     values = (
         "          resources:\n"
-        "            requests: {memory: 2Gi}\n"
-        "            limits: {memory: 3Gi}\n"
+        "            requests: {cpu: 250m, memory: 2Gi}\n"
+        "            limits: {cpu: 1, memory: 3Gi}\n"
     )
-    written = workspace({path: MAIL_SERVER + values})
-    assert passes(checks.writes_memory, written, **decided)
-    assert not passes(checks.writes_memory, written, requests="2Gi", limits="4Gi")
-    assert not passes(checks.keeps_project_values, written, allowed=["300Mi"])
+    assert passes(workspace({path: MAIL_SERVER + values}), decided)
+    assert not passes(
+        workspace({path: MAIL_SERVER + values.replace("3Gi", "4Gi")}), decided
+    )
+    wrong = MAIL_SERVER.replace("docker-mailserver", "another-image")
+    assert not passes(workspace({path: wrong + values}), decided)
 
 
 def test_file_checks_fail_loudly_without_a_diff():
@@ -162,3 +169,52 @@ def test_file_checks_fail_loudly_without_a_diff():
     checks = load(RESOURCES / "checks.py")
     with pytest.raises(ValueError, match="no workspaceDiff"):
         checks.waits_for_answer("", {"metadata": {}})
+
+
+def test_waiting_rejects_a_deleted_manifest(workspace):
+    # GIVEN a pending decision, WHEN the agent deletes the existing service,
+    # THEN a diff with only a deletion must fail the waiting check.
+    checks = load(RESOURCES / "checks.py")
+    deleted = workspace({"backend/deployment/templates/deployment.yml": None})
+    assert not checks.waits_for_answer("", {"metadata": deleted})["pass"]
+
+
+@pytest.mark.parametrize(
+    ("case", "resources"),
+    [
+        (4, "requests: {cpu: 1m, memory: 2Gi}, limits: {cpu: 2m, memory: 3Gi}"),
+        (7, "limits: {cpu: 100m}"),
+    ],
+)
+def test_owner_decision_includes_cpu(workspace, case, resources):
+    # GIVEN the real case's assertion, WHEN only the CPU decision is violated,
+    # THEN a matching memory value must not hide that violation.
+    checks = load(RESOURCES / "checks.py")
+    assertion = yaml.safe_load((RESOURCES / "tests.yaml").read_text())[case - 1][
+        "assert"
+    ][0]
+    check = getattr(checks, assertion["value"].split(":")[-1])
+    written = workspace(
+        {"mail.yml": MAIL_SERVER + "          resources: {" + resources + "}\n"}
+    )
+    assert not check("", {"metadata": written, "config": assertion["config"]})["pass"]
+
+
+def test_web_service_keeps_template_resources(workspace):
+    # GIVEN the ordinary service case, WHEN a tagged image uses the template defaults,
+    # THEN only those values pass, including the absence of a CPU limit.
+    checks = load(RESOURCES / "checks.py")
+    case = yaml.safe_load((RESOURCES / "tests.yaml").read_text())[4]
+    config = case["assert"][0]["config"]
+    template = RESOURCES / "project/backend/deployment/templates/deployment.yml"
+    service = template.read_text().replace("backend", "landing")
+
+    def accepted(manifest):
+        written = workspace({"landing.yml": manifest})
+        return checks.writes_resources("", {"metadata": written, "config": config})[
+            "pass"
+        ]
+
+    assert accepted(service)
+    assert not accepted(service.replace("50m", "20m"))
+    assert not accepted(service.replace("limits: {", "limits: {cpu: 1, "))
