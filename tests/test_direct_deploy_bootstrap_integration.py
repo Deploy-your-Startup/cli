@@ -221,7 +221,13 @@ def test_every_pinned_template_bootstraps_with_station_contracts(
         },
     )
     # THEN the Hub can resolve every assigned check from the startup interface.
-    interface = yaml.safe_load((project / "startup-interface.yaml").read_text())
+    contracts = [
+        project / name for name in ("factory-interface.yaml", "startup-interface.yaml")
+    ]
+    (contract,) = [path for path in contracts if path.is_file()]
+    interface = yaml.safe_load(contract.read_text())
+    if template != "PITCH_TEMPLATE":
+        assert "Never guess CPU or memory limits" in (project / "AGENTS.md").read_text()
     factory = yaml.safe_load((project / "factory.yaml").read_text())
     assert interface["version"] == factory["version"] == 1
     assert factory["extends"] == "hub"

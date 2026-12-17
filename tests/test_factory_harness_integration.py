@@ -37,7 +37,10 @@ def test_one_public_entrypoint(tmp_path):
     assert missing.returncode and "Git root" in missing.stderr
 
 
-def test_local_project_commands(tmp_path):
+@pytest.mark.parametrize(
+    "interface", ["startup-interface.yaml", "factory-interface.yaml"]
+)
+def test_local_project_commands(tmp_path, interface):
     # GIVEN a real committed project with an action permitted only at specify.
     cache = Path.home() / ".local/share/startup/factory-engines" / ENGINE
     if not cache.exists() and not os.getenv("STARTUP_TEST_FACTORY_ENGINE"):
@@ -57,7 +60,7 @@ workflows:
       verify:
         checks: [checks.test]
 """)
-    (tmp_path / "startup-interface.yaml").write_text("""version: 1
+    (tmp_path / interface).write_text("""version: 1
 resources:
   skills.demo: {path: demo}
 actions:

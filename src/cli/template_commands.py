@@ -17,7 +17,7 @@ DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-templa
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
 VUE_TEMPLATE_VERSION = "d6bc3d6cca92e690825acad6d78705abfe5bcdea"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
-VUE_NESTJS_TEMPLATE_VERSION = "7caa4e162f0e06482ef628f879209ba103a4e25a"
+VUE_NESTJS_TEMPLATE_VERSION = "1d922afb07ea8c7c057eddd0299304fc2a873ebe"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
@@ -359,8 +359,12 @@ def update_project(
                 check=True,
             )
             git(target, "remote", "remove", "origin")
+        from cli.template_interface import CURRENT, LEGACY, protected_interface
+
+        protected = protected_interface(target, answers["_src_path"], version)
         run_update(
             target,
+            exclude=protected,
             vcs_ref=version,
             data=data,
             defaults=True,
@@ -369,6 +373,9 @@ def update_project(
             skip_tasks=True,
             skip_if_exists=PROTECTED,
         )
+        if protected and (target / LEGACY).is_file():
+            (target / LEGACY).rename(target / CURRENT)
+            click.echo(f"Renamed {LEGACY} to {CURRENT}, preserving project commands.")
         if "deploy_repository" in pinned:
             for name in keep_pinned_references(target, data["deploy_repository"]):
                 click.echo(f"Kept this project's shared deployment pin in {name}.")

@@ -8,6 +8,7 @@ from pathlib import Path
 import click
 
 from cli.factory_app import REPOSITORY, REVISION
+from cli.template_interface import CURRENT, LEGACY
 
 # Local commands and the installed Hub must accept the same station settings.
 ENGINE = REVISION
@@ -44,11 +45,11 @@ def engine_path() -> Path:
 
 def invoke(station: str, *args: str) -> None:
     repo = Path.cwd()
-    if not (repo / ".git").exists() or not all(
-        (repo / name).is_file() for name in ("factory.yaml", "startup-interface.yaml")
-    ):
+    if not (repo / ".git").exists() or not (repo / "factory.yaml").is_file():
+        raise click.ClickException("Run from the startup Git root with factory.yaml.")
+    if sum((repo / name).is_file() for name in (CURRENT, LEGACY)) != 1:
         raise click.ClickException(
-            "Run from the startup Git root with factory.yaml and startup-interface.yaml."
+            f"Keep exactly one project interface in the Git root ({CURRENT} or {LEGACY})."
         )
     try:
         root = engine_path()

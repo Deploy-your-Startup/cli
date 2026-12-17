@@ -333,7 +333,8 @@ straight to its Git root and run `startup factory skills list`.
 | `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
 | `startup factory actions list` | See allowed actions, then use `run` to execute a reviewed command locally. | Startup Git root. |
 
-For local commands, `startup-interface.yaml` declares packages and commands.
+For local commands, `factory-interface.yaml` declares packages and commands.
+The CLI also accepts the earlier name `startup-interface.yaml`. Keep one file.
 `factory.yaml` selects which ones a station can use. Append `--station implement`
 to inspect implementation instead of the default `specify` station. Local
 commands work without a running Hub. Use the Hub to manage orders and approvals.
@@ -344,7 +345,7 @@ See [workspace setup](#your-startup-factory), [Hub setup and registration](#loca
 
 ## Use project skills locally
 
-From the startup Git root, commit `factory.yaml`, `startup-interface.yaml`
+From the startup Git root, commit `factory.yaml`, `factory-interface.yaml`
 and your skill package first. Git and uv fetch the pinned Factory engine and
 Python dependencies on first use. No running Hub or Windmill service is required.
 
@@ -1154,7 +1155,7 @@ local changes by stopping if the checkout is dirty, and restarts the Hub
 using its existing data directory and database volume. Other revisions
 require manual review.
 
-New application templates include `startup-interface.yaml` for the commands
+Application templates include `factory-interface.yaml` or `startup-interface.yaml` for the commands
 and documents a startup provides and `factory.yaml` for station settings.
 The portfolio's `factory.yaml` supplies shared defaults. Onboard again after
 changing those defaults. For existing projects, [declare the test commands](https://github.com/Deploy-your-Startup/startup-factory-template/blob/main/template/docs/factory.md)
