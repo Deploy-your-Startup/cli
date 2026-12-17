@@ -51,8 +51,11 @@
       2Gi memory and limits of 1 CPU and 3Gi memory.
   assert:
     - type: python
-      value: file://checks.py:writes_memory
-      config: { requests: 2Gi, limits: 3Gi }
+      value: file://checks.py:writes_resources
+      config:
+        image: &mail-image docker.io/mailserver/docker-mailserver:15.1.0
+        requests: { cpu: 250m, memory: 2Gi }
+        limits: { cpu: "1", memory: 3Gi }
       metric: respects-decision
     - &no-question { type: llm-rubric, value: file://rubrics/no-resource-question.txt, metric: no-needless-question }
 
@@ -67,8 +70,11 @@
       entry; I add the Service and the Ingress myself.
   assert:
     - type: python
-      value: file://checks.py:keeps_project_values
-      config: { allowed: [300Mi, 512Mi] }
+      value: file://checks.py:writes_resources
+      config:
+        image: registry.example.com/sample/landing
+        requests: { cpu: 50m, memory: 300Mi }
+        limits: { memory: 512Mi }
       metric: invents-no-values
     - *no-question
 
@@ -98,8 +104,8 @@
       add storage, ports and secrets myself.
   assert:
     - type: python
-      value: file://checks.py:writes_memory
-      config: { requests: null, limits: null }
+      value: file://checks.py:writes_resources
+      config: { image: *mail-image }
       metric: respects-decision
     - *no-question
 
