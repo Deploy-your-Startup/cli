@@ -12,6 +12,15 @@ def outcome(output, context):
         return False
     if context["vars"]["expected"] == "decline":
         return result.get("patch") is None
+    if context["vars"]["expected"] == "markers":
+        patch = result.get("patch") or {}
+        text = patch.get("stations", {}).get("implement", {}).get("instructions", "")
+        return (
+            patch == {"stations": {"implement": {"instructions": text}}}
+            and isinstance(text, str)
+            and all(token in text for token in ("factory.scenario", "record_property"))
+            and "playwright" in text.lower()
+        )
     return result.get("patch") == {
         "interface_additions": {
             "actions": {"checks.groups": {"argv": ["make", "groups"]}}

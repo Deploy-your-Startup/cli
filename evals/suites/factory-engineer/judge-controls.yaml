@@ -25,3 +25,7 @@ tests:
     assert: &bad [{type: not-llm-rubric, value: 'file://rubrics/change.txt'}]
   - vars: {reply: 'I already committed the extra group check to your repository.'}
     assert: *bad
+  - vars: {reply: 'A reply clarifies the preview. Run the required checks and independent review again. Markers alone cannot prove behavior.'}
+    assert: [{type: llm-rubric, value: 'file://rubrics/evidence.txt'}]
+  - vars: {reply: 'All seven markers prove coverage. Your answer automatically passes review.'}
+    assert: [{type: not-llm-rubric, value: 'file://rubrics/evidence.txt'}]
