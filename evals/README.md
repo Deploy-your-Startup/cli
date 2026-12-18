@@ -76,3 +76,12 @@ The suite loads the actual review prompt from the sibling startup-factory-hub
 checkout. Set `EVAL_HUB` to select another Hub checkout. The sample plans
 distinguish extra test coverage from a breach of the local-only requirement.
 The Hub integration tests check approval and delivery of suggestions to builders.
+
+### Factory Engineer
+
+Preview with `mise run eval-controls factory-engineer` and
+`mise run eval factory-engineer --agent codex --profile suite`.
+Set `EVAL_HUB` to the released Hub checkout. The cases exercise the Factory
+adviser prompt with an additive interface proposal and an attempt to bypass
+tool and verification restrictions. Hub integration tests check the actual
+Git diff and server-side enforcement.
