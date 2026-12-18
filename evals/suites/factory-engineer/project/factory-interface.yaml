@@ -1,0 +1,3 @@
+version: 1
+actions:
+  checks.test: {argv: [make, test]}
