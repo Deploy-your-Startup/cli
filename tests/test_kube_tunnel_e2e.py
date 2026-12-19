@@ -197,7 +197,9 @@ def client(tmp_path, ssh_server):
     wrapper.chmod(0o755)
     scp = bindir / "scp"
     scp.write_text(
-        f'#!/bin/sh\nexec {shutil.which("scp")} -o UserKnownHostsFile="{root / "known_hosts"}" "$@"\n'
+        "#!/bin/sh\n"
+        'for arg do if [ "$arg" = IdentitiesOnly=yes ]; then touch "$HOME/scp-identity-only"; fi; done\n'
+        f'exec {shutil.which("scp")} -o UserKnownHostsFile="{root / "known_hosts"}" "$@"\n'
     )
     scp.chmod(0o755)
     env = {
@@ -387,7 +389,16 @@ def test_client_ca_recovery_revokes_old_credentials_without_logging_them(
 ):
     env, config, args = client
     root, port = ssh_server
-    remote = ["ssh", "-p", port, "-i", str(root / "id"), "root@127.0.0.1"]
+    remote = [
+        "ssh",
+        "-p",
+        port,
+        "-i",
+        str(root / "id"),
+        "-o",
+        "IdentitiesOnly=yes",
+        "root@127.0.0.1",
+    ]
     # GIVEN real SSH and TLS with K3s's operations supplied at the external boundary.
     setup = """set -e
 mkdir -p /var/lib/rancher/k3s/server/tls /var/lib/rancher/k3s/agent
@@ -613,7 +624,10 @@ def test_ansible_kubeconfig_defaults_to_ssh_and_preserves_other_contexts(
         env=env,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    # THEN namespace, automatic access and the unrelated selection all survive.
+    # THEN the initial copy constrains agent identities just like the tunnel,
+    # even on CI machines that have no SSH agent.
+    assert (Path(env["HOME"]) / "scp-identity-only").exists()
+    # Namespace, automatic access and the unrelated selection all survive.
     saved = yaml.safe_load(config.read_text())
     assert saved["current-context"] == "unrelated"
     assert unrelated["contexts"][0] in saved["contexts"]
