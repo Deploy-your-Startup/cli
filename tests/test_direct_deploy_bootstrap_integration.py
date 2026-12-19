@@ -293,6 +293,10 @@ def test_every_pinned_server_template_grants_the_shared_build_its_permissions(
         for job in caller["jobs"].values()
         if job.get("with", {}).get("operation") == "build"
     )
+    if template == "VUE_COMPACT_TEMPLATE":
+        assert (project / "frontend" / "package.json").is_file()
+        assert build["with"]["additional_build_context"] == "frontend=./frontend"
+        assert not (workflows / "build-and-deploy-frontend.yml").exists()
     assert build["uses"] == "./.github/workflows/startup.yml"
     assert build["permissions"]["id-token"] == "write"
     assert build["permissions"]["packages"] == "write"
