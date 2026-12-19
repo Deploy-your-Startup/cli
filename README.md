@@ -58,7 +58,10 @@ The CLI checks GitHub Actions, DNS, TLS and application health.
 such as a Factory's `init.sh` can require a minimum CLI.
 
 The custom wizard asks for the startup name, template (Django/FastAPI,
-Vue with Django/FastAPI, or Astro), then the parent folder and deployment target.
+Vue with Django/FastAPI, Astro, Vue with NestJS, or Vue + Django Compact),
+then the parent folder and deployment target. Compact builds Vue with Vite
+and serves it from the Django application image. PostgreSQL runs separately.
+Select it with `--template https://github.com/Deploy-your-Startup/vue-django-compact-template.git` for scripted setup.
 Server applications offer Hetzner or your existing server (BYOS); Astro uses
 Cloudflare Pages. Only then does it ask for domain/provider settings and show
 the signed-in GitHub account and proposed repository for confirmation. Decline

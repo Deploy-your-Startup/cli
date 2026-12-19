@@ -16,6 +16,10 @@ from copier.main import Worker
 DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-template.git"
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
 VUE_TEMPLATE_VERSION = "d6bc3d6cca92e690825acad6d78705abfe5bcdea"
+VUE_COMPACT_TEMPLATE = (
+    "https://github.com/Deploy-your-Startup/vue-django-compact-template.git"
+)
+VUE_COMPACT_TEMPLATE_VERSION = "780ff4a1d44ca8c410ac417a841bd03bf2ce0b79"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
 VUE_NESTJS_TEMPLATE_VERSION = "1d922afb07ea8c7c057eddd0299304fc2a873ebe"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
@@ -162,6 +166,8 @@ def default_template_version(source: str) -> str:
         return DEFAULT_TEMPLATE_VERSION
     if source == VUE_TEMPLATE:
         return VUE_TEMPLATE_VERSION
+    if source == VUE_COMPACT_TEMPLATE:
+        return VUE_COMPACT_TEMPLATE_VERSION
     if source == VUE_NESTJS_TEMPLATE:
         return VUE_NESTJS_TEMPLATE_VERSION
     if source == PITCH_TEMPLATE:
