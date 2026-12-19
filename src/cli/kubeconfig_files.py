@@ -78,6 +78,9 @@ def ssh_options(
         port_flag,
         str(ssh_port),
         *identity_options,
+        # Keep agent discovery for implicit logins. With an explicit key, the
+        # server may exhaust MaxAuthTries before the agent reaches that key.
+        *(["-o", "IdentitiesOnly=yes"] if identity_options else []),
         "-o",
         "StrictHostKeyChecking=accept-new",
     ]
