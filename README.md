@@ -59,8 +59,8 @@ such as a Factory's `init.sh` can require a minimum CLI.
 
 The custom wizard asks for the startup name, template (Django/FastAPI,
 Vue with Django/FastAPI, Astro, Vue with NestJS, or Vue + Django Compact),
-then the parent folder and deployment target. Compact builds Vue with Vite
-and serves it from the Django application image. PostgreSQL runs separately.
+then the parent folder and deployment target. Compact keeps Vue with TanStack Query
+in `frontend/` alongside `backend/`. Vite builds the UI into the Django image. PostgreSQL runs separately.
 Select it with `--template https://github.com/Deploy-your-Startup/vue-django-compact-template.git` for scripted setup.
 Server applications offer Hetzner or your existing server (BYOS); Astro uses
 Cloudflare Pages. Only then does it ask for domain/provider settings and show
