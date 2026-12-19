@@ -121,3 +121,17 @@ def test_read_vault_password_returns_none_when_missing(monkeypatch):
         vault_guard, "get_backend", lambda: SimpleNamespace(read=missing)
     )
     assert vault_guard.read_vault_password("hallo") is None
+
+
+def test_resume_ignores_dependency_vaults(tmp_path):
+    # GIVEN a configured deployment after local Ansible setup.
+    project = encrypted_file(tmp_path, "production.yml", NEW)
+    for dependency in (".venv", ".shared-roles"):
+        folder = tmp_path / dependency
+        folder.mkdir()
+        encrypted_file(folder, "example.yaml", TEMPLATE)
+    # WHEN bootstrap resumes, verification uses the same scope as secret updates.
+    vault_guard.verify_rotation(tmp_path, NEW, TEMPLATE)
+    # THEN only project-owned YAML determines whether setup can continue.
+    assert vault_guard.iter_vault_files(tmp_path) == [project]
+    assert vault_guard.vault_is_decryptable(tmp_path, NEW)

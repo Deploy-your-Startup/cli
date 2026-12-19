@@ -23,6 +23,7 @@ from pathlib import Path
 import click
 
 from cli import terminal_style as terminal
+from cli.update_vault_secrets import find_yaml_files
 from cli.vault.fields import contains_vault_blocks
 from cli.vault.files import check_can_decrypt_with_password, is_full_vault_file
 from cli.vault_backends import PasswordBackend, get_backend, keychain_service_name
@@ -35,7 +36,7 @@ def iter_vault_files(deployment_dir: Path) -> list[Path]:
     files: list[Path] = []
     if not deployment_dir.exists():
         return files
-    for path in sorted(deployment_dir.rglob("*.y*ml")):
+    for path in sorted(find_yaml_files(deployment_dir)):
         try:
             if is_full_vault_file(path) or contains_vault_blocks(path):
                 files.append(path)
