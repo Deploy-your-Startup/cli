@@ -189,6 +189,7 @@ def test_an_older_template_still_needs_the_owner_copy(environment):
     [
         ("DEFAULT_TEMPLATE", "DEFAULT_TEMPLATE_VERSION"),
         ("VUE_TEMPLATE", "VUE_TEMPLATE_VERSION"),
+        ("VUE_COMPACT_TEMPLATE", "VUE_COMPACT_TEMPLATE_VERSION"),
         ("VUE_NESTJS_TEMPLATE", "VUE_NESTJS_TEMPLATE_VERSION"),
         ("PITCH_TEMPLATE", "PITCH_TEMPLATE_VERSION"),
     ],
@@ -242,6 +243,7 @@ def test_every_pinned_template_bootstraps_with_station_contracts(
     [
         ("DEFAULT_TEMPLATE", "DEFAULT_TEMPLATE_VERSION"),
         ("VUE_TEMPLATE", "VUE_TEMPLATE_VERSION"),
+        ("VUE_COMPACT_TEMPLATE", "VUE_COMPACT_TEMPLATE_VERSION"),
         ("VUE_NESTJS_TEMPLATE", "VUE_NESTJS_TEMPLATE_VERSION"),
     ],
 )

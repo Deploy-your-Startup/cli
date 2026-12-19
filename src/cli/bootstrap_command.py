@@ -20,6 +20,7 @@ from cli import wizard_output as ui
 from cli.template_commands import (
     DEFAULT_TEMPLATE,
     PITCH_TEMPLATE,
+    VUE_COMPACT_TEMPLATE,
     VUE_NESTJS_TEMPLATE,
     VUE_TEMPLATE,
     default_template_version,
@@ -199,6 +200,13 @@ def _ask_stack(options: BootstrapOptions, cluster_config: dict | None) -> None:
                     VUE_NESTJS_TEMPLATE,
                 )
             )
+            stacks.append(
+                (
+                    "Vue + Django Compact — one application image and Postgres",
+                    "fullstack",
+                    VUE_COMPACT_TEMPLATE,
+                )
+            )
             choice = ui.numbered_choice(
                 "Which stack would you like to start with?",
                 [stack[0] for stack in stacks],
@@ -345,6 +353,8 @@ def _template_name(template_source: str) -> str:
         return "Django/FastAPI"
     if template_source == VUE_TEMPLATE:
         return "Vue + Django/FastAPI"
+    if template_source == VUE_COMPACT_TEMPLATE:
+        return "Vue + Django Compact"
     if template_source == VUE_NESTJS_TEMPLATE:
         return "Vue + NestJS"
     return template_source.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
