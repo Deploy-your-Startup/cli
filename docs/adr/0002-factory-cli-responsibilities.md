@@ -11,7 +11,7 @@ and side effects. The command should make that scope clear before it runs.
 
 ## Decision
 
-Use [`startup factory`](../../README.md#startup-factory-commands) for two kinds of work.
+Use [`startup factory`](../../README.md#startup-factory-commands) for three kinds of work.
 
 - **Workspace management.** `init` creates or resumes a Factory. `onboard` guides
   setup and opens the Hub when available. `status` inspects saved setup progress.
@@ -22,6 +22,10 @@ Use [`startup factory`](../../README.md#startup-factory-commands) for two kinds 
   `actions` lists and runs named commands. Both use the current startup Git root
   and a feature station, defaulting to `specify`. They can run independently
   of portfolio onboarding, model credentials and a running Windmill service.
+
+- **Reading orders.** `runs list` and `runs show` read a local Hub's orders for
+  terminals and other tools. They use the Hub's key on its own machine and
+  never print it. They cannot start, approve, retry or publish an order.
 
 The Hub owns the designer, orders and their recorded outcomes. Windmill
 runs jobs on workers and handles suspension and resumption for approvals.
