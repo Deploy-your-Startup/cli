@@ -20,8 +20,20 @@ def beforeAll(context, _details=None):
         for node in source.body
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
     }
+    review = ast.parse((hub / "windmill_factory/line_review.py").read_text())
+    rules = next(
+        ast.literal_eval(node.value)
+        for node in review.body
+        if isinstance(node, ast.Assign)
+        and getattr(node.targets[0], "id", None) == "RULES"
+    )
     target = workspaces.work_dir() / "plan-review"
     project = workspaces.build_project(target, SUITE / "project", None)
-    (project / "AGENTS.md").write_text(values["BASE"] + values["STAGES"]["plan_review"])
+    (project / "AGENTS.md").write_text(
+        values["BASE"]
+        + values["STAGES"]["plan_review"]
+        + "\n"
+        + rules["planning"]["plan_review"]
+    )
     workspaces.commit_project(project)
     return context
