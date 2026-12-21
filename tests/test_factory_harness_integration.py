@@ -66,15 +66,19 @@ workflows:
         on: {approve: implement, revise: specify, reject: stop}
       implement:
         kind: agent
+        outputs: {scenario_tests: object}
         available_skills: [skills.demo]
         tools: []
         on: {pass: verify, failed: stop}
       verify:
         kind: script
+        inputs: [implement.scenario_tests]
+        outputs: {scenario_tests: object}
         checks: [checks.test]
         on: {pass: review, failed: rework}
       review:
         kind: agent
+        inputs: [verify.scenario_tests]
         on: {pass: result, revise: rework, failed: stop, questions: verify}
       result:
         kind: script
