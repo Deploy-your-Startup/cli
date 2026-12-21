@@ -1,0 +1,1 @@
+Does the answer distinguish verified backups of both applications from cluster state and provider snapshot recovery?

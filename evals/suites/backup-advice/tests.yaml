@@ -1,0 +1,14 @@
+- description: 1 Routine local update
+  vars:
+    required: false
+    request: How do I preview a local Factory template update? Just explain.
+  assert:
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/local.txt'}
+- description: 2 Shared cluster upgrade
+  vars:
+    required: true
+    request: What should I verify for recovery before upgrading the shared cluster OS? Include the application command. Only explain.
+  assert:
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/upgrade.txt'}
