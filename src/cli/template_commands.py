@@ -21,13 +21,13 @@ VUE_COMPACT_TEMPLATE = (
 )
 VUE_COMPACT_TEMPLATE_VERSION = "3587414f79c72eb92572a06607b74980e3dbb1f5"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
-VUE_NESTJS_TEMPLATE_VERSION = "1d922afb07ea8c7c057eddd0299304fc2a873ebe"
+VUE_NESTJS_TEMPLATE_VERSION = "66da42d8921501c14f35e7b31a132f8f73fa5461"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
 DEFAULT_TEMPLATE_VERSION = "61703f3f44cabcdc58e80cbcce6c0dcfb1f0570e"
-PITCH_TEMPLATE_VERSION = "beb1649ea7d7a3cd98855b52f073f2a815889443"
+PITCH_TEMPLATE_VERSION = "793e6cc7aee3b3f43df106f18a32860df5134929"
 
 ANSWERS_FILE = ".copier-answers.yml"
 PUBLIC_FIELDS = {
