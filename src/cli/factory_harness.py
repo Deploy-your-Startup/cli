@@ -1,6 +1,5 @@
 """Run project commands with the shared Factory engine, independent of onboarding."""
 
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -74,7 +73,6 @@ def invoke(station: str, *args: str) -> None:
                 *args,
             ],
             cwd=root,
-            env={**os.environ, "FACTORY_CONFIG_FILE": str(root / "factory.yaml")},
             check=False,
         )
     except subprocess.CalledProcessError as exc:
