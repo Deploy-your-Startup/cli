@@ -23,7 +23,7 @@ from cli.factory_preview import start_preview
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "37486836bd69213470aef343556c84008e939106"
+REVISION = "27207493321daa09b4a7021dc13b1873488b91f3"
 # Multi-arch OSS binary built from the Hub's pinned Windmill source.
 WINDMILL_DIST = (
     "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
@@ -32,6 +32,7 @@ WINDMILL_DIST = (
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "37486836bd69213470aef343556c84008e939106",  # Hub v2026.12.18.9
         "eb6442b3a32769f9cd4618268e1a33f4a61b0f95",  # Hub v2026.12.18.8
         "020a8f8502582a59cb84808d2fbfb8139dc67999",  # Hub v2026.12.18.7
         "6ff6ad2bdf75ae17daf32130c7c4e2293ff31e6e",  # Hub v2026.12.18.6
