@@ -3,6 +3,7 @@
 import json
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import click
@@ -67,6 +68,20 @@ def wait(ssh, *names):
 
 def verify(ssh):
     wait(ssh, "db", "windmill", "control", "worker", "ui")
+    # Ready pods can precede service discovery and worker registration.
+    for attempt in range(4):
+        try:
+            check_board(ssh)
+            return
+        except click.ClickException as exc:
+            if attempt == 3:
+                raise click.ClickException(
+                    f"Hub readiness check failed. {exc.format_message()}"
+                ) from None
+            time.sleep(3)
+
+
+def check_board(ssh):
     run(ssh, f"{K} exec -i deploy/windmill -- python -", payload=CHECK.encode())
     if (
         run(
@@ -122,6 +137,7 @@ def install(ssh, phase):
 ADAPTER = """
 from pathlib import Path
 import tempfile
+import time
 with tempfile.TemporaryDirectory() as tmp:
     adapter = Path(tmp)/"exec"
     adapter.write_text('''#!/bin/sh

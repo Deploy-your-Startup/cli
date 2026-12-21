@@ -20,7 +20,8 @@ case "$*" in
   'kubectl get ns -o json') cat /tmp/namespaces;;
   *'rollout status deployment/'*) exit 0;;
   *'exec -i deploy/db -- psql '*) cat >/dev/null; echo t;;
-  *'exec -i deploy/windmill -- python -') cat >/dev/null; echo fake-sensitive-output;;
+  *'exec -i deploy/windmill -- python -') cat >/dev/null; echo fake-sensitive-output
+    if [ ! -f /tmp/serving ]; then touch /tmp/serving; exit 1; fi;;
   *) echo unexpected >/tmp/mutated; exit 1;;
 esac
 """
