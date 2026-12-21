@@ -46,19 +46,42 @@ def test_local_project_commands(tmp_path, interface):
     if not cache.exists() and not os.getenv("STARTUP_TEST_FACTORY_ENGINE"):
         pytest.skip("Set STARTUP_TEST_FACTORY_ENGINE=1 to fetch the pinned runtime")
     (tmp_path / "factory.yaml").write_text("""version: 1
-extends: hub
 workflows:
   feature:
+    start: specify
+    limits: {plan_revisions: 2, rework: 1, agent_turns: 10, step_seconds: 300}
+    publish: {mode: local, automatic: false, draft: true, target: main}
     stations:
       specify:
+        kind: agent
+        crew: pair
+        draft_action: ""
+        refinement: Prepare a focused specification for review.
         model: local-review
         skills: [skills.demo]
         tools: [scripts.policy, scripts.fail]
+        on: {pass: approval, questions: specify, failed: stop}
+      approval:
+        kind: human
+        on: {approve: implement, revise: specify, reject: stop}
       implement:
+        kind: agent
         available_skills: [skills.demo]
         tools: []
+        on: {pass: verify, failed: stop}
       verify:
+        kind: script
         checks: [checks.test]
+        on: {pass: review, failed: rework}
+      review:
+        kind: agent
+        on: {pass: result, revise: rework, failed: stop, questions: verify}
+      result:
+        kind: script
+        on: {pass: complete, failed: stop}
+      rework:
+        kind: script
+        on: {pass: implement, failed: stop}
 """)
     (tmp_path / interface).write_text("""version: 1
 resources:
