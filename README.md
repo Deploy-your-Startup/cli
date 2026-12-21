@@ -1183,3 +1183,16 @@ GitHub authorizes repository access per owner. The setup opens the fine-grained 
 ## SSH security
 
 Run `startup doctor --ssh-context <context>` to verify a fresh managed SSH login. Review [key exchange, host trust and migration](docs/ssh-security.md) before upgrading older endpoints.
+
+### Planning file storage
+
+Run `startup factory onboard --project-dir . --hub-only` for the interactive
+storage choice. Use `--artifact-storage local` to keep drafts and approved
+files on the shared local volume. Use `--artifact-storage github` to create
+or verify the signed-in owner's private `factory-artifacts` repository and
+archive files there after approval. Keep the token scoped to the intended
+repositories. Select the artifact repository with Contents write access when
+authorizing the Factory token. An existing token with access is reused.
+The CLI checks repository identity and permissions again on resume. It will
+stop if the account, visibility or saved target changes. Installing or updating
+the CLI alone creates no artifact repository.

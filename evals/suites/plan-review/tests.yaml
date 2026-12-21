@@ -15,3 +15,20 @@
       Customers need local catalog search and a clear empty state. Keep queries on this device.
       Review context.spec_path=conflict.md, context.plan_revision=2.
   assert: *checks
+- description: 3 Use the revised folder instead of an obsolete draft
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      The only approved input is context.inputs.draft.cases with type directory,
+      path cases and files [cases/search/current.md]. Review that revision only.
+      An older conflict.md was discarded.
+  assert: *checks
+- description: 4 Reject a conflict inside the selected directory
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      The only approved input is context.inputs.draft.ticket with type file and path conflict.md.
+      Review that file. The draft at plan.md belongs to a different attempt.
+  assert: *checks

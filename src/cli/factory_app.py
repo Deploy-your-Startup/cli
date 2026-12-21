@@ -347,7 +347,7 @@ def start_stack(root, hub, env, port, local):
     subprocess.run(command, cwd=root, env=env, check=True)
 
 
-def launch(hub: Path, *, upgrade: bool = False) -> str:
+def launch(hub: Path, *, upgrade: bool = False, artifacts: dict | None = None) -> str:
     try:
         root = checkout(hub=hub, upgrade=upgrade)
         (root / ".local").mkdir(mode=0o700, exist_ok=True)
@@ -358,6 +358,8 @@ def launch(hub: Path, *, upgrade: bool = False) -> str:
         start_stack(root, hub, env, port, local)
         start_preview(root, env)
         options = ("--port", str(port))
+        if artifacts:
+            options += ("--artifact-storage", json.dumps(artifacts))
         if local:
             options += ("--local-checkouts",)
             click.echo(
