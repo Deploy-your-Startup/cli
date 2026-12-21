@@ -18,6 +18,7 @@ from cli.factory_git import commit_factory, commit_registration, publish_to_gith
 from cli.factory_prerequisites import ensure_factory_tools
 from cli.factory_progress import checkpoint, resume_plan, setup_workspace, show_status
 from cli.first_startup import FirstStartup
+from cli.remote_factory.commands import remote
 from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
@@ -315,6 +316,7 @@ def factory():
 
 factory.add_command(factory_harness.skills)
 factory.add_command(factory_harness.actions)
+factory.add_command(remote)
 
 
 @factory.command("init")

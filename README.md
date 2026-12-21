@@ -331,6 +331,7 @@ straight to its Git root and run `startup factory skills list`.
 | --- | --- | --- |
 | `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
 | `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory remote install --host factory-test --dry-run` | Check a [private k3s Hub pilot](docs/remote-factory.md) for synthetic data. | Anywhere |
 | `startup factory status` | Inspect saved setup progress and files. | Anywhere. Defaults to the latest saved workspace. |
 | `startup factory register projects/startups/my-app` | Add an existing Git checkout with a GitHub origin to the registry. | Run this example from the portfolio root. |
 | `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |

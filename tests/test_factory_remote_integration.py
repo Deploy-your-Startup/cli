@@ -1,0 +1,118 @@
+"""Exercise the public remote command with pinned host keys and a real SSH server."""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from cli.factory_app import REVISION
+from tests.test_shared_cluster_data_integration import _wait_for_ssh, docker
+from tests.test_shared_cluster_data_integration import master as master
+
+ROOT = Path(__file__).resolve().parents[1]
+K3S = """#!/bin/sh
+set -eu
+case "$*" in
+  'secrets-encrypt status --output json') echo '{"enable":true}';;
+  'kubectl get storageclass local-path') exit 0;;
+  'kubectl get nodes -o json') echo '{"items":[{"status":{"nodeInfo":{"architecture":"amd64"},"conditions":[{"type":"Ready","status":"True"}]}}]}';;
+  'kubectl get ns -o json') cat /tmp/namespaces;;
+  *'rollout status deployment/'*) exit 0;;
+  *'exec -i deploy/db -- psql '*) cat >/dev/null; echo t;;
+  *'exec -i deploy/windmill -- python -') cat >/dev/null; echo fake-sensitive-output;;
+  *) echo unexpected >/tmp/mutated; exit 1;;
+esac
+"""
+
+
+def invoke(tmp_path, *args):
+    return subprocess.run(
+        [sys.executable, "-m", "cli.startup", "factory", "remote", *args],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "PYTHONPATH": str(ROOT / "src"),
+        },
+        input="n\n",
+        capture_output=True,
+        text=True,
+        timeout=40,
+        check=False,
+    )
+
+
+def test_refuse_non_tailnet_and_option_injection(tmp_path):
+    for host in ("--version", "example.invalid", "127.0.0.1", "admin@server", "vm;id"):
+        response = invoke(tmp_path, "install", "--host", host, "--yes")
+        assert response.returncode and "Tailscale" in response.stderr
+    ts = tmp_path / "tailscale"
+    ts.write_text('#!/bin/sh\necho \'{"BackendState":"Running","Peer":{}}\'\n')
+    ts.chmod(0o700)
+    assert invoke(tmp_path, "status", "--host", "unlisted").returncode
+
+
+def test_private_ssh_preflight_refusal_and_repeat_install(tmp_path, master):
+    container, port = master
+    _wait_for_ssh(port)
+    key = tmp_path / "id"
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True
+    )
+    docker(
+        "cp", str(key.with_suffix(".pub")), container + ":/root/.ssh/authorized_keys"
+    )
+    docker("exec", container, "chown", "root:root", "/root/.ssh/authorized_keys")
+    k3s = tmp_path / "k3s"
+    k3s.write_text(K3S)
+    k3s.chmod(0o755)
+    docker("cp", str(k3s), container + ":/usr/bin/k3s")
+    ts = tmp_path / "tailscale"
+    ts.write_text("""#!/bin/sh
+echo '{"BackendState":"Running","Peer":{"a":{"Online":true,"DNSName":"pilot.example.","TailscaleIPs":["100.64.0.4"]}}}'
+""")
+    ts.chmod(0o700)
+    known = tmp_path / "known"
+    ssh = tmp_path / "ssh"
+    ssh.write_text(f"""#!/bin/sh
+exec "{shutil.which("ssh")}" -F /dev/null -p {port} -i "{key}" -o HostName=127.0.0.1 -o IdentitiesOnly=yes -o "UserKnownHostsFile={known}" "$@"
+""")
+    ssh.chmod(0o700)
+    args = ("install", "--host", "pilot")
+    assert invoke(tmp_path, *args, "--dry-run").returncode
+    known.write_text(
+        "pilot "
+        + docker("exec", container, "cat", "/etc/ssh/ssh_host_ed25519_key.pub").stdout
+    )
+
+    def namespaces(items):
+        import json
+
+        docker(
+            "exec",
+            "-i",
+            container,
+            "sh",
+            "-c",
+            "cat >/tmp/namespaces",
+            input=json.dumps({"items": items}),
+        )
+
+    namespaces([])
+    response = invoke(tmp_path, *args, "--dry-run")
+    assert response.returncode == 0, response.stderr
+    assert "Dry run complete" in response.stdout
+    assert invoke(tmp_path, *args).returncode
+    ns: dict = {"metadata": {"name": "factory-hub"}}
+    namespaces([ns])
+    assert "Refusing" in invoke(tmp_path, *args, "--yes").stderr
+    labels = {
+        "startup.dev/hub": REVISION,
+        "startup.dev/phase": "ready",
+    }
+    namespaces([{"metadata": {"name": "factory-hub", "labels": labels}}])
+    response = invoke(tmp_path, *args, "--yes")
+    assert response.returncode == 0 and "No changes made" in response.stdout
+    assert "fake-sensitive-output" not in response.stdout + response.stderr
+    docker("exec", container, "test", "!", "-e", "/tmp/mutated")
