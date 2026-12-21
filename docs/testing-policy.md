@@ -102,6 +102,14 @@ do not apply to `URLSession`; a successful native request does not establish
 WKWebView compatibility. See
 [WebKit's App-Bound Domains documentation](https://webkit.org/blog/10882/app-bound-domains/).
 
+## Private Factory installation
+
+Run `mise run test tests/test_factory_remote_integration.py` for target validation,
+host key rejection, dry run, cancellation, namespace conflicts and repeat
+installation over real SSH. On a dedicated, authorized private VM verify an
+empty install, authenticated state, repeated install, status and browser access
+using [the pilot instructions](remote-factory.md). Use synthetic data only.
+
 ## Local Factory skills and actions
 
 Run `STARTUP_TEST_FACTORY_ENGINE=1 mise run test tests/test_factory_harness_integration.py`
