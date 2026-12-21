@@ -14,6 +14,7 @@ from uuid import uuid4
 import click
 
 from cli.ansible_commands import DEFAULT_SHARED_REPO_NAME
+from cli.ssh_policy import ci_key_options
 from cli.sync_commands import (
     _run_command,
 )
@@ -165,8 +166,7 @@ def _generate_ssh_keypair(project_name: str, tmp_dir: Path) -> tuple[str, str]:
     _run_command(
         [
             "ssh-keygen",
-            "-t",
-            "ed25519",
+            *ci_key_options(),
             "-C",
             f"{project_name}_ci@github-actions",
             "-f",

@@ -44,13 +44,14 @@ def local_checks(
             [public_key_path]
             if public_key_path
             else [
-                Path.home() / ".ssh" / name for name in ("id_ed25519.pub", "id_rsa.pub")
+                Path.home() / ".ssh" / name
+                for name in ("id_mldsa44_ed25519.pub", "id_ed25519.pub", "id_rsa.pub")
             ]
         )
         checks.append(
             (
                 any(public_key_is_valid(path) for path in keys),
-                "SSH public key for server access (--ssh-public-key <path.pub> or ssh-keygen -t ed25519)",
+                "SSH public key for server access (--ssh-public-key <path.pub> or ssh-keygen -t rsa -b 4096)",
             )
         )
     if browser:
@@ -127,8 +128,30 @@ def _github_checks() -> list[tuple[bool, str]]:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Check project legal/consent configuration instead of machine prerequisites.",
 )
-def doctor(provider=None, ssh_public_key=None, project_dir: Path | None = None):
+@click.option(
+    "--ssh-context", help="Test a fresh SSH login for a managed Kubernetes context."
+)
+@click.option(
+    "--identity-file",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="Test a replacement SSH identity without changing the saved context.",
+)
+def doctor(
+    ssh_context=None,
+    identity_file=None,
+    provider=None,
+    ssh_public_key=None,
+    project_dir: Path | None = None,
+):
     """Check CLI/Factory setup, a deployment target, or a project's policy."""
+    if ssh_context is not None:
+        from cli.ssh_policy import audit_context
+
+        if provider or ssh_public_key or project_dir:
+            raise click.UsageError("Use --ssh-context separately.")
+        return audit_context(ssh_context, identity_file)
+    if identity_file:
+        raise click.UsageError("Use --identity-file with --ssh-context.")
     if project_dir is not None:
         if provider is not None or ssh_public_key is not None:
             raise click.UsageError(
@@ -142,6 +165,10 @@ def doctor(provider=None, ssh_public_key=None, project_dir: Path | None = None):
         raise click.UsageError(
             "Use --ssh-public-key with --provider hetzner or --provider byos."
         )
+    _machine_checks(provider, ssh_public_key)
+
+
+def _machine_checks(provider, ssh_public_key):
     checks = local_checks(
         browser=provider == "hetzner",
         server=provider is not None,
