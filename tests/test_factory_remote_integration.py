@@ -145,3 +145,27 @@ exec "{shutil.which("ssh")}" -F /dev/null -p {port} -i "{key}" -o HostName=127.0
         namespaces([hub, {"metadata": {"name": "factory-runners", "labels": invalid}}])
         assert invoke(tmp_path, *status).returncode
     docker("exec", container, "test", "!", "-e", "/tmp/mutated")
+
+
+def test_up_validates_private_declaration_before_vault_or_cloud(tmp_path):
+    # GIVEN a trusted project with no provisioned infrastructure
+    root = tmp_path / "deployment"
+    (root / "group_vars").mkdir(parents=True)
+    (root / "playbook.yml").write_text("---\n[]\n")
+    declaration = root / "factory-hub.yml"
+    plan = "dedicated: true\nhost: factory-master-0\nenvironment: production\n"
+    declaration.write_text(plan)
+    # WHEN a public or attached project asks to provision THEN refuse before setup
+    assert invoke(tmp_path, "up", "--provision", "--yes").returncode
+    (root / "group_vars/production.yml").write_text("network_mode: private\n")
+    (root / "cluster.yml").write_text("managed: false\nowner: other\n")
+    assert invoke(tmp_path, "up", "--provision", "--yes").returncode
+    (root / "cluster.yml").unlink()
+    declaration.write_text(plan.replace("factory-master-0", "outside.invalid"))
+    assert invoke(tmp_path, "up", "--dry-run").returncode
+    declaration.write_text(plan)
+    # WHEN planning or declining THEN leave the deployment untouched
+    result = invoke(tmp_path, "up", "--provision", "--dry-run")
+    assert result.returncode == 0 and "factory-master-0" in result.stdout
+    assert invoke(tmp_path, "up", "--provision").returncode
+    assert not (root / ".shared-roles").exists()

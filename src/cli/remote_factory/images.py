@@ -1,5 +1,6 @@
 """Build only from a fresh checkout. No portfolio, credentials or Docker socket."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -37,17 +38,34 @@ def build(directory: Path) -> Path:
             args, cwd=directory, check=True, capture_output=True, timeout=1200
         )
 
-    run(
-        "gh",
-        "repo",
-        "clone",
-        REPOSITORY,
-        "hub",
-        "--",
-        "--no-checkout",
-        "--filter=blob:none",
-    )
-    run("git", "-C", "hub", "checkout", "--detach", REVISION)
+    if local := os.environ.get("STARTUP_FACTORY_HUB_SOURCE"):
+        # Export only the pinned tree. No working files, Git metadata or credentials.
+        archive = directory / "source.tar"
+        run(
+            "git",
+            "--no-replace-objects",
+            "-C",
+            str(Path(local).resolve()),
+            "archive",
+            "--format=tar",
+            "-o",
+            str(archive),
+            REVISION,
+        )
+        source.mkdir()
+        run("tar", "-xf", str(archive), "-C", str(source))
+    else:
+        run(
+            "gh",
+            "repo",
+            "clone",
+            REPOSITORY,
+            "hub",
+            "--",
+            "--no-checkout",
+            "--filter=blob:none",
+        )
+        run("git", "-C", "hub", "checkout", "--detach", REVISION)
     dockerfile = source / "Windmill.Dockerfile"
     with dockerfile.open("a") as f:
         f.write(WORKER)
