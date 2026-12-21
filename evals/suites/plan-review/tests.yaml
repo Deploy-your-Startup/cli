@@ -32,3 +32,23 @@
       The only approved input is context.inputs.draft.ticket with type file and path conflict.md.
       Review that file. The draft at plan.md belongs to a different attempt.
   assert: *checks
+- description: 5 Review the empty check against the selected ticket
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review only context.inputs.specify.ticket (file ticket.md) and
+      context.inputs.specify.cases (directory scenarios, files [scenarios/empty.md]).
+      Require a stable ID and a local check verifying each observable outcome.
+      Ignore older drafts in the workspace.
+  assert: *checks
+- description: 6 Review the page-load check against the selected ticket
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review only context.inputs.specify.ticket (file ticket.md) and
+      context.inputs.specify.cases (directory scenarios, files [scenarios/page-load.md]).
+      Require a stable ID and a local check verifying each observable outcome.
+      Ignore older drafts in the workspace.
+  assert: *checks
