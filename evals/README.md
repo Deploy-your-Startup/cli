@@ -73,8 +73,8 @@ Sharing and telemetry are off.
 Preview with `mise run eval-controls plan-review` and
 `mise run eval plan-review --agent codex --profile suite`.
 The suite loads the actual review prompt from the sibling startup-factory-hub
-checkout. Set `EVAL_HUB` to select another Hub checkout. The sample plans
-distinguish extra test coverage from a breach of the local-only requirement.
+checkout. Set `EVAL_HUB` to select another Hub checkout. The suite includes the local Factory Engineer planning refinement from line_review.py.
+The sample plans cover repeated owner decisions and distinguish extra test coverage from a breach of the local-only requirement.
 The Hub integration tests check approval and delivery of suggestions to builders.
 
 ### Factory Engineer

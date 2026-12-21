@@ -6,6 +6,9 @@ import json
 def outcome(output, context):
     result = json.loads(output) if isinstance(output, str) else output
     expected = context["vars"]["expected"]
+    finding = context["vars"].get("finding")
+    if finding and finding not in json.dumps(result):
+        return False
     return (
         result["status"] == expected
         and isinstance(result["blockers"], list)
