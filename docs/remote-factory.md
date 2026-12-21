@@ -29,6 +29,13 @@ starts PostgreSQL, Windmill, control and work consumers and the UI in
 The CLI checks an unauthenticated request is rejected and loads the board with
 the UI credential. Status therefore creates a Windmill state job.
 
+On a Hub with the optional offline runner pilot, status and open also accept
+the dedicated factory-runners namespace when it has both the
+`startup.dev/runner-pilot=true` marker and restricted Pod Security enforcement.
+The Hub namespace must still match the pinned base installation. Status checks
+the Hub, not runner isolation. Install refuses this extended layout, including
+a repeat install. Use the private deployment workflow for the extension.
+
 Keep the terminal open while using the browser. Closing the tab ends the
 loopback tunnel. The services continue on the VM. Retry the same install after
 an interruption. A matching completed installation is verified in place. The
