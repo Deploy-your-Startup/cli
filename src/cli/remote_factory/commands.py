@@ -56,7 +56,7 @@ def install(host, dry_run, yes):
 def status(host, browser):
     """Check readiness and authenticated Hub access."""
     ssh = transport.target(host)
-    if setup.inspect_vm(ssh) != "ready":
+    if setup.inspect_vm(ssh, allow_runners=True) != "ready":
         raise click.ClickException(
             "No completed installation of this Hub revision. Run remote install --dry-run."
         )
@@ -75,7 +75,7 @@ def open_hub(host):
     from cli.remote_factory.browser import launch
 
     ssh = transport.target(host)
-    if setup.inspect_vm(ssh) != "ready":
+    if setup.inspect_vm(ssh, allow_runners=True) != "ready":
         raise click.ClickException("Install this Hub version before opening it.")
     ui.info("Synthetic data only. Job history can retain inputs.")
     launch(ssh)

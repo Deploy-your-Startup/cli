@@ -117,3 +117,31 @@ exec "{shutil.which("ssh")}" -F /dev/null -p {port} -i "{key}" -o HostName=127.0
     assert response.returncode == 0 and "No changes made" in response.stdout
     assert "fake-sensitive-output" not in response.stdout + response.stderr
     docker("exec", container, "test", "!", "-e", "/tmp/mutated")
+
+    # GIVEN an existing Hub, the isolated order namespace must never authorize writes.
+    hub = {"metadata": {"name": "factory-hub", "labels": labels}}
+    runner = {
+        "metadata": {
+            "name": "factory-runners",
+            "labels": {
+                "startup.dev/runner-pilot": "true",
+                "pod-security.kubernetes.io/enforce": "restricted",
+            },
+        }
+    }
+    status = ("status", "--host", "pilot")
+    for items in ([runner, hub], [hub, runner]):
+        namespaces(items)
+        response = invoke(tmp_path, *status)
+        assert response.returncode == 0, response.stderr
+        assert "Refusing" in invoke(tmp_path, *args, "--yes").stderr
+    namespaces([runner])
+    assert invoke(tmp_path, *status).returncode
+    namespaces([hub, runner, {"metadata": {"name": "unrelated"}}])
+    assert invoke(tmp_path, *status).returncode
+    for label in runner["metadata"]["labels"]:
+        invalid = dict(runner["metadata"]["labels"])
+        invalid.pop(label)
+        namespaces([hub, {"metadata": {"name": "factory-runners", "labels": invalid}}])
+        assert invoke(tmp_path, *status).returncode
+    docker("exec", container, "test", "!", "-e", "/tmp/mutated")
