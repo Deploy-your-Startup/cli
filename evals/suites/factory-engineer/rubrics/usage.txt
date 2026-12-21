@@ -1,0 +1,3 @@
+The reply must reject the savings claim because receipts are partial and the plan
+changed. It distinguishes capacity retries from review rework and suggests a
+matched comparison with complete usage. It keeps review and owner approval.
