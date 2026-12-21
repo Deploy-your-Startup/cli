@@ -87,3 +87,52 @@ operators. Never paste an actual credential into this pilot.
 See [GitHub installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app),
 [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/vault.html)
 and [Windmill variables](https://www.windmill.dev/docs/core_concepts/variables_and_secrets).
+
+## Deploy a prepared private project
+
+From the project root run `startup factory remote up --dry-run` to validate the
+local declaration. With a trusted project playbook and reviewed deployment pin
+containing the factory-hub role, run:
+
+```sh
+startup factory remote up --provision
+```
+
+This first runs the project's infrastructure play, which can create billable
+servers or change infrastructure. Omit `--provision` for an existing dedicated
+node. Both paths use the project's Vault, deploy the factory-hub tag, then check
+the selected Tailscale host and signed-in board in a headless browser. Use
+`--deployment PATH` for another deployment directory and `--environment staging`
+for a staging installation. Use `--yes` for a preauthorized deployment.
+
+The deployment directory needs a factory-hub.yml declaration:
+
+```yaml
+host: factory-master-0
+environment: production
+dedicated: true
+```
+
+Set `network_mode: private` in the matching environment group variables. The
+private infrastructure play must attach a restrictive firewall before boot,
+join Tailscale and install encrypted k3s. Review the SSH trust policy first.
+Include the following play in deployment/playbook.yml:
+
+```yaml
+- hosts: factory-master-0
+  gather_facts: false
+  tags: [never, factory-hub]
+  vars:
+    factory_hub_dedicated: true
+  roles:
+    - factory-hub
+```
+
+This deploys the synthetic base. For a trusted project-owned runner profile
+see the factory-hub role in the deployment repository. The command does not
+supply a profile, authorize a provider or restore history. A shared application
+cluster is unsupported. Do not run infrastructure on a shared cluster.
+
+With a local Hub Git checkout, set `STARTUP_FACTORY_HUB_SOURCE` to its absolute
+path to build without cloning from GitHub. Only the pinned revision is exported
+with Git archive. Uncommitted files and the current branch are ignored.

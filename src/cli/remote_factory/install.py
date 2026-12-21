@@ -138,6 +138,9 @@ def install(ssh, phase):
         wait(ssh, "db", "windmill")
         initialize(ssh, Path(tmp) / "hub")
     apply(ssh, resources.frontend())
+    if phase == "installing":
+        # A previous image may be in CrashLoopBackOff under the same tag.
+        run(ssh, f"{K} rollout restart deployment/ui")
     verify(ssh)
     run(ssh, f"k3s kubectl label ns {resources.NS} {PHASE}=ready --overwrite")
     ui.success("Private Hub installed and verified.")

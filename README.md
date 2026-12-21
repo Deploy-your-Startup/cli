@@ -331,6 +331,7 @@ straight to its Git root and run `startup factory skills list`.
 | --- | --- | --- |
 | `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
 | `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory remote up --dry-run` | Plan a [private Hub deployment](docs/remote-factory.md#deploy-a-prepared-private-project) with the shared role. | Project root |
 | `startup factory remote install --host factory-test --dry-run` | Check a [private k3s Hub pilot](docs/remote-factory.md) for synthetic data. | Anywhere |
 | `startup factory channels list` | [Connect and check a channel adapter](docs/factory-channels.md). | Local Hub host. |
 | `startup factory runs list` | Read the local Hub's orders, those waiting for you first. `runs show ID` adds stations and visits. Both take `--json`. | Portfolio root or local Hub host. |

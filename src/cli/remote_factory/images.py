@@ -1,5 +1,6 @@
 """Build only from a fresh checkout. No portfolio, credentials or Docker socket."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -37,17 +38,21 @@ def build(directory: Path) -> Path:
             args, cwd=directory, check=True, capture_output=True, timeout=1200
         )
 
-    run(
-        "gh",
-        "repo",
-        "clone",
-        REPOSITORY,
-        "hub",
-        "--",
-        "--no-checkout",
-        "--filter=blob:none",
-    )
-    run("git", "-C", "hub", "checkout", "--detach", REVISION)
+    if local := os.environ.get("STARTUP_FACTORY_HUB_SOURCE"):
+        repo = str(Path(local).resolve())
+    else:
+        repo = "repository"
+        run(
+            "gh",
+            "repo",
+            "clone",
+            REPOSITORY,
+            repo,
+            "--",
+            "--no-checkout",
+            "--filter=blob:none",
+        )
+    export_tree(directory, repo, REVISION)
     dockerfile = source / "Windmill.Dockerfile"
     with dockerfile.open("a") as f:
         f.write(WORKER)
@@ -67,3 +72,36 @@ def build(directory: Path) -> Path:
     run("docker", "save", "-o", str(archive), UI, ENGINE)
     run("gzip", "-1", str(archive))
     return directory / "hub.tar.gz"
+
+
+def export_tree(directory: Path, repo: str, revision: str) -> None:
+    source = directory / "hub"
+    # Keep private host permissions on the enclosing temporary directory. The
+    # non-root container user needs the tracked sources to be readable.
+    archive = directory / "source.tar"
+    subprocess.run(
+        [
+            "git",
+            "--no-replace-objects",
+            "-C",
+            repo,
+            "-c",
+            "tar.umask=0022",
+            "archive",
+            "--format=tar",
+            "-o",
+            str(archive),
+            revision,
+        ],
+        cwd=directory,
+        check=True,
+        capture_output=True,
+        timeout=1200,
+    )
+    source.mkdir()
+    subprocess.run(
+        ["tar", "-xpf", str(archive), "-C", str(source)],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
