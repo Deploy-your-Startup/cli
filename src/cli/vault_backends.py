@@ -1,7 +1,7 @@
 """Pluggable backends for storing and retrieving the Ansible vault password.
 
 A backend abstracts *where* the vault password lives: the macOS Keychain
-(default) or 1Password through its `op` CLI. Every `startup ansible` command
+(default), iCloud Keychain or 1Password through its `op` CLI. Every `startup ansible` command
 resolves its password through `get_backend().read(project)`, so the command
 layer does not care which one is configured.
 
@@ -17,6 +17,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import click
@@ -298,8 +299,60 @@ class OnePasswordBackend:
             )
 
 
+class ICloudBackend:
+    """Only the signed helper has access to the data protection keychain."""
+
+    name = "icloud"
+    label = "iCloud Keychain"
+    synced = True
+
+    @staticmethod
+    def executable() -> Path:
+        app = Path.home() / "Applications/StartupVault.app"
+        tool = app / "Contents/MacOS/StartupVault"
+        if not tool.is_file() or not os.access(tool, os.X_OK):
+            raise click.ClickException(
+                f"Missing executable in {app}. Run startup config install-icloud --team <TEAM_ID>."
+            )
+        return tool
+
+    def _invoke(self, action: str, key: str, value: str = "") -> bytes:
+        entry = keychain_service_name(key)
+        try:
+            result = subprocess.run(
+                [str(self.executable()), action, entry],
+                input=value.encode(),
+                capture_output=True,
+                check=False,
+                timeout=120,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise click.ClickException(
+                "StartupVault.app failed to start or timed out."
+            ) from exc
+        if action == "read" and result.returncode == 44:
+            raise PasswordNotFound(
+                f"{entry} is missing from iCloud Keychain. Check sync on both Macs."
+            )
+        if result.returncode:
+            raise click.ClickException(
+                f"iCloud Keychain {action} failed for {entry}. Check authorization and app signing."
+            )
+        return result.stdout
+
+    def read(self, key: str) -> str:
+        data = self._invoke("read", key)
+        if not data:
+            raise click.ClickException("Empty iCloud Keychain entry.")
+        return data.decode()
+
+    def write(self, key: str, value: str) -> None:
+        self._invoke("write", key, value)
+
+
 _BACKENDS: dict[str, type] = {
     KeychainBackend.name: KeychainBackend,
+    ICloudBackend.name: ICloudBackend,
     OnePasswordBackend.name: OnePasswordBackend,
 }
 

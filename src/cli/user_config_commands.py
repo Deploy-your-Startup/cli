@@ -15,6 +15,7 @@ from cli import wizard_output as ui
 from cli.vault_backends import (
     DEFAULT_VAULT_BACKEND,
     ONE_PASSWORD_BACKEND,
+    ICloudBackend,
     OnePasswordBackend,
     configured_backend_name,
     get_backend,
@@ -45,6 +46,21 @@ def config():
     """Settings of this computer, shared by all projects."""
 
 
+@config.command("install-icloud")
+@click.option(
+    "--team", required=True, help="Apple development team ID shared by both Macs."
+)
+def install_icloud_app(team):
+    """Build and install StartupVault using Xcode automatic signing.
+
+    Allows Xcode to register this Mac and manage app identifiers and profiles
+    for the selected team. No vault passwords are transferred by this step.
+    """
+    from cli.icloud_install import install_icloud
+
+    install_icloud(team)
+
+
 @config.command("show")
 def show():
     """Show where vault passwords are kept and where that is configured."""
@@ -63,7 +79,7 @@ def show():
 @config.command("set")
 @click.argument("setting", type=click.Choice(["vault-backend"]))
 @click.argument(
-    "value", type=click.Choice([DEFAULT_VAULT_BACKEND, ONE_PASSWORD_BACKEND])
+    "value", type=click.Choice([DEFAULT_VAULT_BACKEND, "icloud", ONE_PASSWORD_BACKEND])
 )
 @click.option(
     "--op-vault",
@@ -83,13 +99,15 @@ def set_setting(setting, value, op_vault, op_account):
     Vault passwords already in the Keychain stay there; move them with
     `startup secrets copy-password`.
     """
-    if value == DEFAULT_VAULT_BACKEND:
+    if value != ONE_PASSWORD_BACKEND:
         if op_vault or op_account:
             raise click.UsageError("--op-vault and --op-account need 1password.")
+        if value == ICloudBackend.name:
+            ICloudBackend.executable()
         path = user_config.update(
             "vault", {"backend": value, "op_vault": None, "op_account": None}
         )
-        ui.success(f"Vault passwords are kept in the macOS Keychain ({path}).")
+        ui.success(f"Vault passwords are kept in {get_backend(value).label} ({path}).")
         return
     vault = op_vault or user_config.get("vault", "op_vault") or DEFAULT_OP_VAULT
     _save_one_password(vault, op_account)

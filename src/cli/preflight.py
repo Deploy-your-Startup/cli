@@ -73,8 +73,18 @@ def check_local_prerequisites(*, browser: bool = True, ssh_key: bool = True) -> 
 
 def _vault_backend_checks() -> list[tuple[bool, str]]:
     """Whether the backend chosen by `startup config` can be reached."""
-    from cli.vault_backends import ONE_PASSWORD_BACKEND, configured_backend_name
+    from cli.vault_backends import (
+        ONE_PASSWORD_BACKEND,
+        ICloudBackend,
+        configured_backend_name,
+    )
 
+    if configured_backend_name() == ICloudBackend.name:
+        try:
+            ICloudBackend.executable()
+        except click.ClickException as error:
+            return [(False, error.message)]
+        return [(True, "StartupVault.app installed for iCloud Keychain")]
     if configured_backend_name() != ONE_PASSWORD_BACKEND:
         return []
     from cli.vault_backends import OnePasswordBackend

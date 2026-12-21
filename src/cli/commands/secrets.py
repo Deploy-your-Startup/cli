@@ -369,13 +369,13 @@ def rotate_vault_password(
     "--from",
     "source",
     required=True,
-    type=click.Choice(["keychain", "1password"]),
+    type=click.Choice(["keychain", "icloud", "1password"]),
     help="Backend that holds the vault password now",
 )
 @click.option(
     "--to",
     "target",
-    type=click.Choice(["keychain", "1password"]),
+    type=click.Choice(["keychain", "icloud", "1password"]),
     help="Backend to copy it to (default: the one `startup config` chose)",
 )
 def copy_vault_password(repo, source, target):
@@ -387,6 +387,7 @@ def copy_vault_password(repo, source, target):
     \b
       startup config set vault-backend 1password --op-vault Startups
       startup secrets copy-password -r . --from keychain
+      startup secrets copy-password -r . --from keychain --to icloud
     """
     from cli.ansible_commands import _resolve_project_name
     from cli.vault_backends import get_backend

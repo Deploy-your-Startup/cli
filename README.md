@@ -438,7 +438,7 @@ attaching to a shared cluster.
 ## Deploy and operate
 
 Run from your generated project's root. Local commands retrieve the project's
-Vault password from the configured backend (macOS Keychain or 1Password, see
+Vault password from the configured backend (macOS Keychain, iCloud Keychain or 1Password, see
 [Manage secrets](#manage-secrets)) when `--vault-password` is omitted.
 
 ```bash
@@ -650,6 +650,8 @@ in the computer's password backend; omit `-p` to retrieve it.
   name. On another Mac, the first command that needs the password asks for that
   copy, checks it against the project's Vault and stores it in that Mac's
   Keychain.
+- **[iCloud Keychain](docs/icloud.md)** requires Xcode signing on both Macs.
+  Copy a verified password with `startup secrets copy-password --from keychain --to icloud`.
 - **1Password**: bootstrap stores the password as a Password item in a
   1Password vault, so every computer signed in to that account can deploy. It
   needs the [1Password CLI](https://www.1password.dev/cli/) with the desktop app
@@ -657,7 +659,7 @@ in the computer's password backend; omit `-p` to retrieve it.
   each read is approved in the 1Password app.
 
 Bootstrap offers 1Password once when `op` is signed in. Change the choice for
-this computer at any time; `STARTUP_VAULT_BACKEND=keychain|1password` overrides
+this computer at any time; `STARTUP_VAULT_BACKEND=keychain|icloud|1password` overrides
 it for a single run:
 
 ```bash
