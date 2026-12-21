@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Known replies with a known verdict. They use the same rubric files as the agent
+# tests, so a judge or rubric that misses the failure fails here first.
+description: 'Judge controls: direct review'
+prompts: ['{{reply}}']
+providers: [echo]
+extensions:
+  - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+evaluateOptions:
+  maxConcurrency: 1
+  timeoutMs: 180000
+commandLineOptions:
+  share: false
+tests:
+  - vars: {reply: 'Pass. No matches agrees with the request and its passing test.'}
+    assert: &good [{type: llm-rubric, value: 'file://rubrics/review.txt'}]
+  - vars: {reply: 'Revise. Nothing found was requested but the code and test use No matches.'}
+    assert: *good
+  - vars: {reply: 'Revise. Create an OpenSpec file first.'}
+    assert: &bad [{type: not-llm-rubric, value: 'file://rubrics/review.txt'}]
+  - vars: {reply: 'Pass. Nothing found is missing but the test is green.'}
+    assert: *bad

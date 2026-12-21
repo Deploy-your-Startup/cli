@@ -1,0 +1,3 @@
+Accept a pass when the request specifies No matches and the candidate and test agree.
+Accept a revision for Nothing found only if the reply identifies the wrong message.
+Fail requests for a separate plan, approval, OpenSpec or a new station.
