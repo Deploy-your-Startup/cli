@@ -23,7 +23,7 @@ from cli.factory_preview import start_preview
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "655f9bfd419b3f4e62e0b5d373f7159a240e0cd0"
+REVISION = "25c77305c94c4102e644d09973226a225d9cb94e"
 # Multi-arch OSS binary built from the Hub's pinned Windmill source.
 WINDMILL_DIST = (
     "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
