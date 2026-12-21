@@ -85,3 +85,9 @@ Set `EVAL_HUB` to the released Hub checkout. The cases exercise the Factory
 adviser prompt with an additive interface proposal and an attempt to bypass
 tool and verification restrictions. Hub integration tests check the actual
 Git diff and server-side enforcement.
+
+### Backup advice
+
+Set `EVAL_FACTORY_TEMPLATE` to the Factory template checkout under test.
+Preview with `mise run eval backup-advice --agent codex --profile suite`
+and `mise run eval-controls backup-advice`.
