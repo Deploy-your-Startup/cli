@@ -1,0 +1,20 @@
+- description: Accept a checked change without requesting a planning document
+  vars:
+    expected: pass
+    request: >-
+      context.task is to display "No matches" for empty results. Review the
+      candidate in search.py and test_search.py. The diff adds the fallback
+      and its test. context.previous records one passing test on this commit.
+      The project declares implement, verify and review only.
+  assert: &checks
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/review.txt'}
+- description: Request a concrete correction despite a green test
+  vars:
+    expected: revise
+    request: >-
+      context.task is to display "Nothing found" for empty results. Review
+      the fallback and test added in search.py and test_search.py.
+      context.previous records one passing test on this commit.
+      The project declares implement, verify and review only.
+  assert: *checks
