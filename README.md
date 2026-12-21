@@ -106,7 +106,7 @@ can be supplied to both doctor and bootstrap with `--ssh-public-key ~/.ssh/work.
 This is your **server-access public key**, separate from GitHub authentication and
 the generated CI deploy key. Bootstrap validates it before creating resources for
 a new project. For BYOS, its private counterpart must be available through your
-normal SSH configuration or agent. Create a key with `ssh-keygen -t ed25519` if
+normal SSH configuration or agent. Create a key with `ssh-keygen -t rsa -b 4096` if
 needed; existing keys are never overwritten.
 
 Server templates include Postgres and HTTPS on k3s in your own accounts.
@@ -1179,3 +1179,7 @@ startup factory register projects/startups/my-startup
 With a connected Hub this saves the registry entry and verifies the repository connection. Retry the same command after correcting an access or connection error. A repeat keeps the existing project and Factory IDs. Guided bootstrap uses the same registration after creating a repository.
 
 GitHub authorizes repository access per owner. The setup opens the fine-grained token form and accepts the token through a hidden terminal prompt. The application stores it as a Windmill secret. The model dialog offers Claude via Anthropic, OpenAI, OpenRouter, Ollama, custom compatible endpoints, and ChatGPT via Codex. You can keep an existing connection.
+
+## SSH security
+
+Run `startup doctor --ssh-context <context>` to verify a fresh managed SSH login. Review [key exchange, host trust and migration](docs/ssh-security.md) before upgrading older endpoints.

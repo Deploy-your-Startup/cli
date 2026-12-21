@@ -199,6 +199,15 @@ def test_bootstrap_generates_secrets_uuid_pin_and_preserves_them_on_resume(
     values = yaml.load(
         (deployment / "group_vars/all.yml").read_text(), Loader=yaml.BaseLoader
     )
+    ci_key = values["ssh_public_keys"][0]["key"]
+    key_info = subprocess.run(
+        ["ssh-keygen", "-lf", "-"],
+        input=ci_key,
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout
+    assert key_info.startswith("4096 ") and "(RSA)" in key_info
     website = UUID(values["kpis_website_id"])
     template_settings = yaml.load(
         (template / "template/deployment/group_vars/all.yml").read_text(),

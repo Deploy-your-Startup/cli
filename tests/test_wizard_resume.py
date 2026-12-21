@@ -104,5 +104,5 @@ def test_byos_deploy_key_install_command(tmp_path):
 
     assert command.startswith("printf '%s\\n' ")
     assert "ssh-ed25519 AAAA test@example" in command
-    assert "ssh root@203.0.113.10" in command
+    assert "KexAlgorithms=" in command and "root@203.0.113.10" in command
     assert "authorized_keys" in command

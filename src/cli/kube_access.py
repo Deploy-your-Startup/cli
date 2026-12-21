@@ -22,6 +22,7 @@ import click
 import yaml
 
 from cli.kube_credentials import fetch_kubeconfig, public_state, read_state
+from cli.ssh_policy import kex_options
 
 
 def private_write(path: Path, value: dict) -> None:
@@ -54,6 +55,7 @@ def ssh_command(settings: dict) -> list[str]:
         "ConnectTimeout=10",
         "-o",
         "StrictHostKeyChecking=yes",
+        *kex_options(),
         "-p",
         str(settings["ssh_port"]),
     ]

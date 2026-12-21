@@ -108,3 +108,11 @@ Run `STARTUP_TEST_FACTORY_ENGINE=1 mise run test tests/test_factory_harness_inte
 to include the real pinned engine on a fresh machine. Git and uv need network
 access on the first run. The suite checks the single executable, station access,
 committed reads, denied paths, modified packages and process exit status.
+
+### SSH access coverage
+
+`test_kube_tunnel_e2e.py` exercises a fresh diagnostic and a rejected policy
+alongside real SSH and native Kubernetes reconnects. BYOS enrollment and denied
+access run in `test_byos_finalize_integration.py`. The real bootstrap fixture
+in `test_kpis_bootstrap_integration.py` checks the generated CI key. Provider
+acceptance of hybrid signatures requires separate verification.

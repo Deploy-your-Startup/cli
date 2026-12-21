@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from cli.ssh_policy import kex_options
+
 
 def extract_master_host(inventory_data: dict) -> str | None:
     for group_name in ("k3s_masters", "masters", "control_plane"):
@@ -83,6 +85,7 @@ def ssh_options(
         *(["-o", "IdentitiesOnly=yes"] if identity_options else []),
         "-o",
         "StrictHostKeyChecking=accept-new",
+        *kex_options(),
     ]
 
 
