@@ -169,3 +169,41 @@ def test_up_validates_private_declaration_before_vault_or_cloud(tmp_path):
     assert result.returncode == 0 and "factory-master-0" in result.stdout
     assert invoke(tmp_path, "up", "--provision").returncode
     assert not (root / ".shared-roles").exists()
+
+
+def test_private_build_exports_only_readable_pinned_sources(tmp_path):
+    from cli.remote_factory.images import export_tree
+
+    # GIVEN a private operator umask and uncommitted local changes
+    repo = tmp_path / "source"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+    git("init", "-q")
+    script = repo / "serve-ui.mjs"
+    script.write_text("pinned")
+    git("add", ".")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "base",
+    )
+    revision = git("rev-parse", "HEAD")
+    script.write_text("dirty")
+    (repo / ".env").write_text("private")
+    # WHEN exporting the pinned revision THEN only tracked files reach the non-root image.
+    previous = os.umask(0o077)
+    try:
+        export_tree(tmp_path, str(repo), revision)
+    finally:
+        os.umask(previous)
+    tree = tmp_path / "hub"
+    assert list(tree.iterdir()) == [tree / script.name]
+    assert (tree / script.name).read_text() == "pinned"
+    assert (tree / script.name).stat().st_mode & 0o004
