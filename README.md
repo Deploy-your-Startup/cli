@@ -1122,7 +1122,10 @@ Keep private files outside that directory. The Hub can work with committed
 code without keeping your GitHub login. This mode does not publish pull requests
 automatically. To connect through GitHub instead, supply a repository-scoped
 `FACTORY_GITHUB_TOKEN` from your secret manager during the initial setup and
-registration. Existing connections keep their mode.
+registration. Select the startup repositories and grant **Contents** and
+**Pull requests** read and write access for automatic pull requests. Grant
+**Actions** read-only access to check CI runs. For an existing token, edit
+its permissions in GitHub. Existing connections keep their mode.
 
 For an agent, supply an owned domain, a directory and an approved monthly
 gross limit in the project currency. This example authorizes billed resources
