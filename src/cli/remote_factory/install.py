@@ -30,7 +30,16 @@ LABEL = "startup.dev/hub"
 PHASE = "startup.dev/phase"
 
 
-def inspect_vm(ssh):
+def isolated_runners(meta):
+    labels = meta.get("labels", {})
+    return (
+        meta["name"] == "factory-runners"
+        and labels.get("startup.dev/runner-pilot") == "true"
+        and labels.get("pod-security.kubernetes.io/enforce") == "restricted"
+    )
+
+
+def inspect_vm(ssh, *, allow_runners=False):
     try:
         namespaces = json.loads(run(ssh, PREFLIGHT))["items"]
     except (ValueError, KeyError, click.ClickException):
@@ -41,6 +50,8 @@ def inspect_vm(ssh):
     for item in namespaces:
         meta = item["metadata"]
         if meta["name"] in ("default", "kube-system", "kube-public", "kube-node-lease"):
+            continue
+        if allow_runners and isolated_runners(meta):
             continue
         labels = meta.get("labels", {})
         phase = labels.get(PHASE)
