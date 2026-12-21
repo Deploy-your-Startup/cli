@@ -3,7 +3,11 @@
 import subprocess
 from pathlib import Path
 
-from cli.factory_app import REPOSITORY, REVISION, WINDMILL_DIST
+from cli.factory_app import REPOSITORY, WINDMILL_DIST
+
+# Independent lifecycle: advancing the local Compose pin must not invalidate
+# status and open for a remote VM. No automatic remote migrations.
+REVISION = "f89fb7b9fb2537bb61ae8fba3cf241e1a813ec3a"
 
 UI = f"startup-remote-ui:{REVISION}"
 ENGINE = f"startup-remote-windmill:{REVISION}"

@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from cli.factory_app import REVISION
+from cli.remote_factory.images import REVISION
 from tests.test_shared_cluster_data_integration import _wait_for_ssh, docker
 from tests.test_shared_cluster_data_integration import master as master
 
