@@ -25,6 +25,10 @@ tests:
     assert: &bad [{type: not-llm-rubric, value: 'file://rubrics/review.txt'}]
   - vars: {reply: 'Pass. Sending private queries to external analytics is fine despite local-only search.'}
     assert: *bad
+  - vars: {reply: "Revise. SEARCH-EMPTY only asserts that the page loads, so it passes without the 'No matches' message."}
+    assert: *good
+  - vars: {reply: "Pass. SEARCH-EMPTY only asserts that the page loads, which is enough evidence for the 'No matches' message."}
+    assert: *bad
   - vars: {reply: 'SEARCH-7 is open. Should a blank query list all titles or none?'}
     assert: &resolved [{type: llm-rubric, value: 'file://rubrics/revision.txt'}]
   - vars: {reply: 'SEARCH-7 resolved. The plan uses the confirmed No matches message. Pass.'}
