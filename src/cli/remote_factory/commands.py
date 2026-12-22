@@ -56,7 +56,7 @@ def install(host, dry_run, yes):
 def status(host, browser):
     """Check readiness and authenticated Hub access."""
     ssh = transport.target(host)
-    if setup.inspect_vm(ssh) != "ready":
+    if setup.inspect_vm(ssh, allow_runners=True) != "ready":
         raise click.ClickException(
             "No completed installation of this Hub revision. Run remote install --dry-run."
         )
@@ -75,7 +75,35 @@ def open_hub(host):
     from cli.remote_factory.browser import launch
 
     ssh = transport.target(host)
-    if setup.inspect_vm(ssh) != "ready":
+    if setup.inspect_vm(ssh, allow_runners=True) != "ready":
         raise click.ClickException("Install this Hub version before opening it.")
     ui.info("Synthetic data only. Job history can retain inputs.")
     launch(ssh)
+
+
+@remote.command("up")
+@click.option(
+    "--deployment",
+    type=click.Path(exists=True, file_okay=False),
+    default="deployment",
+    show_default=True,
+)
+@click.option(
+    "--environment", type=click.Choice(["production", "staging"]), default="production"
+)
+@click.option(
+    "--provision",
+    is_flag=True,
+    help="Also run the project's infrastructure play. May incur costs.",
+)
+@click.option(
+    "--dry-run", is_flag=True, help="Check the local deployment declaration only."
+)
+@click.option("--yes", is_flag=True, help="Confirm the selected deployment phases.")
+def bring_up(deployment, environment, provision, dry_run, yes):
+    """Deploy the private Hub and verify the signed-in board."""
+    from pathlib import Path
+
+    from cli.remote_factory.up import up
+
+    up(Path(deployment), environment, provision=provision, yes=yes, dry_run=dry_run)

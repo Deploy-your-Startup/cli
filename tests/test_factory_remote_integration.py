@@ -117,3 +117,93 @@ exec "{shutil.which("ssh")}" -F /dev/null -p {port} -i "{key}" -o HostName=127.0
     assert response.returncode == 0 and "No changes made" in response.stdout
     assert "fake-sensitive-output" not in response.stdout + response.stderr
     docker("exec", container, "test", "!", "-e", "/tmp/mutated")
+
+    # GIVEN an existing Hub, the isolated order namespace must never authorize writes.
+    hub = {"metadata": {"name": "factory-hub", "labels": labels}}
+    runner = {
+        "metadata": {
+            "name": "factory-runners",
+            "labels": {
+                "startup.dev/runner-pilot": "true",
+                "pod-security.kubernetes.io/enforce": "restricted",
+            },
+        }
+    }
+    status = ("status", "--host", "pilot")
+    for items in ([runner, hub], [hub, runner]):
+        namespaces(items)
+        response = invoke(tmp_path, *status)
+        assert response.returncode == 0, response.stderr
+        assert "Refusing" in invoke(tmp_path, *args, "--yes").stderr
+    namespaces([runner])
+    assert invoke(tmp_path, *status).returncode
+    namespaces([hub, runner, {"metadata": {"name": "unrelated"}}])
+    assert invoke(tmp_path, *status).returncode
+    for label in runner["metadata"]["labels"]:
+        invalid = dict(runner["metadata"]["labels"])
+        invalid.pop(label)
+        namespaces([hub, {"metadata": {"name": "factory-runners", "labels": invalid}}])
+        assert invoke(tmp_path, *status).returncode
+    docker("exec", container, "test", "!", "-e", "/tmp/mutated")
+
+
+def test_up_validates_private_declaration_before_vault_or_cloud(tmp_path):
+    # GIVEN a trusted project with no provisioned infrastructure
+    root = tmp_path / "deployment"
+    (root / "group_vars").mkdir(parents=True)
+    (root / "playbook.yml").write_text("---\n[]\n")
+    declaration = root / "factory-hub.yml"
+    plan = "dedicated: true\nhost: factory-master-0\nenvironment: production\n"
+    declaration.write_text(plan)
+    # WHEN a public or attached project asks to provision THEN refuse before setup
+    assert invoke(tmp_path, "up", "--provision", "--yes").returncode
+    (root / "group_vars/production.yml").write_text("network_mode: private\n")
+    (root / "cluster.yml").write_text("managed: false\nowner: other\n")
+    assert invoke(tmp_path, "up", "--provision", "--yes").returncode
+    (root / "cluster.yml").unlink()
+    declaration.write_text(plan.replace("factory-master-0", "outside.invalid"))
+    assert invoke(tmp_path, "up", "--dry-run").returncode
+    declaration.write_text(plan)
+    # WHEN planning or declining THEN leave the deployment untouched
+    result = invoke(tmp_path, "up", "--provision", "--dry-run")
+    assert result.returncode == 0 and "factory-master-0" in result.stdout
+    assert invoke(tmp_path, "up", "--provision").returncode
+    assert not (root / ".shared-roles").exists()
+
+
+def test_private_build_exports_only_readable_pinned_sources(tmp_path):
+    from cli.remote_factory.images import export_tree
+
+    # GIVEN a private operator umask and uncommitted local changes
+    repo = tmp_path / "source"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+    git("init", "-q")
+    script = repo / "serve-ui.mjs"
+    script.write_text("pinned")
+    git("add", ".")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "base",
+    )
+    revision = git("rev-parse", "HEAD")
+    script.write_text("dirty")
+    (repo / ".env").write_text("private")
+    # WHEN exporting the pinned revision THEN only tracked files reach the non-root image.
+    previous = os.umask(0o077)
+    try:
+        export_tree(tmp_path, str(repo), revision)
+    finally:
+        os.umask(previous)
+    tree = tmp_path / "hub"
+    assert list(tree.iterdir()) == [tree / script.name]
+    assert (tree / script.name).read_text() == "pinned"
+    assert (tree / script.name).stat().st_mode & 0o004

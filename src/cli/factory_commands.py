@@ -14,9 +14,11 @@ import yaml
 
 from cli import factory_app, factory_artifacts, factory_harness
 from cli import wizard_output as ui
+from cli.factory_channels import channels
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
 from cli.factory_progress import checkpoint, resume_plan, setup_workspace, show_status
+from cli.factory_runs import runs
 from cli.first_startup import FirstStartup
 from cli.remote_factory.commands import remote
 from cli.template_commands import ANSWERS_FILE, render_project
@@ -317,6 +319,8 @@ def factory():
 factory.add_command(factory_harness.skills)
 factory.add_command(factory_harness.actions)
 factory.add_command(remote)
+factory.add_command(channels)
+factory.add_command(runs)
 
 
 @factory.command("init")

@@ -331,7 +331,10 @@ straight to its Git root and run `startup factory skills list`.
 | --- | --- | --- |
 | `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
 | `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory remote up --dry-run` | Plan a [private Hub deployment](docs/remote-factory.md#deploy-a-prepared-private-project) with the shared role. | Project root |
 | `startup factory remote install --host factory-test --dry-run` | Check a [private k3s Hub pilot](docs/remote-factory.md) for synthetic data. | Anywhere |
+| `startup factory channels list` | [Connect and check a channel adapter](docs/factory-channels.md). | Local Hub host. |
+| `startup factory runs list` | Read the local Hub's orders, those waiting for you first. `runs show ID` adds stations and visits. Both take `--json`. | Portfolio root or local Hub host. |
 | `startup factory status` | Inspect saved setup progress and files. | Anywhere. Defaults to the latest saved workspace. |
 | `startup factory register projects/startups/my-app` | Add an existing Git checkout with a GitHub origin to the registry. | Run this example from the portfolio root. |
 | `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
@@ -1121,7 +1124,10 @@ Keep private files outside that directory. The Hub can work with committed
 code without keeping your GitHub login. This mode does not publish pull requests
 automatically. To connect through GitHub instead, supply a repository-scoped
 `FACTORY_GITHUB_TOKEN` from your secret manager during the initial setup and
-registration. Existing connections keep their mode.
+registration. Select the startup repositories and grant **Contents** and
+**Pull requests** read and write access for automatic pull requests. Grant
+**Actions** read-only access to check CI runs. For an existing token, edit
+its permissions in GitHub. Existing connections keep their mode.
 
 For an agent, supply an owned domain, a directory and an approved monthly
 gross limit in the project currency. This example authorizes billed resources
