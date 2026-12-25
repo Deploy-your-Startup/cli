@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: 'Backup advice'
+
+prompts: ['{{request}}']
+
+extensions:
+  - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
+
+providers:
+  - id: openai:codex-sdk
+    label: codex-shipped
+    config: &codex
+      model: gpt-6.3-astra
+      model_reasoning_effort: medium
+      working_dir: '{{env.EVAL_WORK}}/backup-advice'
+      copy_working_dir: git
+      sandbox_mode: read-only
+      approval_policy: never
+      network_access_enabled: false
+      web_search_mode: disabled
+      cli_env:
+        HOME: '{{env.EVAL_WORK}}/home'
+        CODEX_HOME: '{{env.EVAL_WORK}}/codex-home'
+        PATH: /usr/bin:/bin:/usr/sbin:/sbin
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+
+tests: file://tests.yaml
+
+evaluateOptions:
+  maxConcurrency: 1
+  timeoutMs: 420000
+commandLineOptions:
+  share: false

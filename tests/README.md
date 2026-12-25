@@ -58,6 +58,8 @@ It covers exact multiline values, whitespace, comments, nested inline fields,
 creation, wrong passwords, dry runs, rotation, credential transport and the
 built wheel's dependency/license boundary. The CLI process is also tested with
 Ansible Python imports blocked; Ansible runs in its own process.
+`test_vault_output_masking_integration.py` deploys with tasks that print a vaulted
+variable and checks that the output shows `$REDACTED$` instead.
 The run is parallel (`pytest -n auto`), like `mise run test`.
 
 On macOS an `ansible-vault` child occasionally no longer has its inherited
@@ -195,7 +197,7 @@ success, failure after repository creation, automatic registration and resume
 without overwriting application edits.
 
 The Factory template's own lifecycle suite checks neutral exports, generated
-setup scripts, Sprowi and owner-preserving Copier upgrades. Homebrew downloads,
+setup scripts and owner-preserving Copier upgrades. Homebrew downloads,
 fresh macOS binary installation, live GitHub OAuth, engine credentials and
 cloud provisioning remain separate qualification; none are proven by these
 local scenarios.

@@ -47,9 +47,20 @@ if [ "$1" == "test_vault" ]; then
     tests/test_vault_distribution_integration.py \
     tests/test_vault_guard.py \
     tests/test_vault_handoff_integration.py \
+    tests/test_vault_output_masking_integration.py \
     tests/test_one_password_integration.py \
     tests/test_ci_vault_integration.py \
     tests/test_cli_safety_integration.py
+fi
+
+# Preview first. The runner is the only entrypoint for live agent and judge calls.
+if [ "$1" == "eval" ] || [ "$1" == "eval_controls" ]; then
+  exec uv run --extra dev python evals/run.py "$@"
+fi
+
+if [ "$1" == "eval_view" ]; then
+  PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 \
+    evals/node_modules/.bin/promptfoo view
 fi
 
 if [ "$1" == "install_tool" ]; then
@@ -76,6 +87,9 @@ if [ "$1" == "help" ] || [ -z "$1" ]; then
   echo "  lint          - Check formatting, lint and types without changing files"
   echo "  test          - Run pytest tests"
   echo "  test_vault    - Run Vault integration tests against real templates"
+  echo "  eval          - Evaluate agent behavior: eval <suite> [budget options] (preview only by default)"
+  echo "  eval_controls - Check a suite's judge against known replies (preview only by default)"
+  echo "  eval_view     - Open saved evaluations in Promptfoo"
   echo "  install_tool  - Install CLI as a global tool"
   echo "  dev_install   - Install in development mode"
   echo "  clean         - Remove build artifacts"

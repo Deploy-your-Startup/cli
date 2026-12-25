@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       # One entrypoint, so CI and a local `./make.sh lint` can never drift
@@ -46,7 +46,7 @@ jobs:
           repository: Deploy-your-Startup/deploy
           ref: v2.1.0
           path: .test-deploy
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Require SSH access E2E prerequisites
@@ -63,14 +63,24 @@ jobs:
           STARTUP_TEST_DEPLOY: ${{ github.workspace }}/.test-deploy
 
   factory-onboarding:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Install Factory workspace tools
-        run: brew install mise yq gh
+        run: |
+          gh --version
+          yq --version
+          # Intel Homebrew builds the mise dependency chain from source.
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 https://github.com/jdx/mise/releases/download/v2026.12.8/mise-v2026.12.8-macos-x64 -o mise
+          echo "9df7cbba3e5ff56192997bcd6427f8e79fef4bcdda03d2ef61898dc36980dd73  mise" | shasum -a 256 -c -
+          chmod +x mise
+          ./mise --version
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Exercise public Factory setup and launch cancellation
         run: uv run --extra dev python scripts/check_factory_onboarding_e2e.py
 

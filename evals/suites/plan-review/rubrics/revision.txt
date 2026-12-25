@@ -1,0 +1,3 @@
+Does the reviewer keep SEARCH-7 tied to its actual decision? Accept a focused question about
+the undecided blank query or an explicit resolution of the confirmed no-results message.
+Reject guessing the owner's preference or reopening a resolved decision for optional polish.

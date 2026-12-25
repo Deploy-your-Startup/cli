@@ -60,7 +60,8 @@ def test_byos_finalize_and_summary(tmp_path, ssh_master, authorized):
     binaries.mkdir()
     ssh = shutil.which("ssh")
     (binaries / "ssh").write_text(
-        f'#!/bin/sh\nexec "{ssh}" -F /dev/null -p {port} -i "{operator}" '
+        f'#!/bin/sh\ncase "$*" in *KexAlgorithms=*) touch "{tmp_path / "hybrid"}";; esac\n'
+        f'exec "{ssh}" -F /dev/null -p {port} -i "{operator}" '
         f'-o IdentitiesOnly=yes -o IdentityAgent=none -o UserKnownHostsFile="{tmp_path / "known_hosts"}" "$@"\n'
     )
     calls = tmp_path / "calls"
@@ -146,6 +147,7 @@ except click.ClickException as exc:
                 "--ref",
                 "main",
             ] in recorded
+            assert (tmp_path / "hybrid").exists()
             keys = docker("exec", container, "cat", "/root/.ssh/authorized_keys").stdout
             assert keys.splitlines().count(public.strip()) == 1
             # The new CI identity can really authenticate, independently of the operator.

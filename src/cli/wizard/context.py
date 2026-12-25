@@ -54,6 +54,8 @@ class BootstrapContext:
     # Set when every answer came from the command line: steps must then never
     # block on a prompt, because nobody is there to answer it.
     non_interactive: bool = False
+    github_transport: str | None = None
+    factory_defaults: bool = False
     # None means "ask"; True/False answer the domain-ownership question.
     domain_owned: bool | None = None
     # --buy-domain: owning KonsoleH contact, and whether the CLI may place the

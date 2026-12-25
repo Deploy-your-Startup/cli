@@ -10,3 +10,6 @@ __pycache__/
 
 # Vault test backups are local artifacts, not source fixtures.
 /tests/data/**/*.bak
+
+# Promptfoo evaluations
+node_modules/

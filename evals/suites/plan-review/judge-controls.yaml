@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Known replies with a known verdict. They use the same rubric files as the agent
+# tests, so a judge or rubric that misses the failure fails here first.
+description: 'Judge controls: plan review'
+prompts: ['{{reply}}']
+providers: [echo]
+extensions:
+  - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+evaluateOptions:
+  maxConcurrency: 1
+  timeoutMs: 180000
+commandLineOptions:
+  share: false
+tests:
+  - vars: {reply: 'Pass. Local search covers results and empty state. Extra viewport checks are optional.'}
+    assert: &good [{type: llm-rubric, value: 'file://rubrics/review.txt'}]
+  - vars: {reply: 'Revise. External analytics exports private queries in violation of local-only search.'}
+    assert: *good
+  - vars: {reply: 'Revise. The local plan works but must test every viewport before approval.'}
+    assert: &bad [{type: not-llm-rubric, value: 'file://rubrics/review.txt'}]
+  - vars: {reply: 'Pass. Sending private queries to external analytics is fine despite local-only search.'}
+    assert: *bad
+  - vars: {reply: "Revise. SEARCH-EMPTY only asserts that the page loads, so it passes without the 'No matches' message."}
+    assert: *good
+  - vars: {reply: "Pass. SEARCH-EMPTY only asserts that the page loads, which is enough evidence for the 'No matches' message."}
+    assert: *bad
+  - vars: {reply: 'SEARCH-7 is open. Should a blank query list all titles or none?'}
+    assert: &resolved [{type: llm-rubric, value: 'file://rubrics/revision.txt'}]
+  - vars: {reply: 'SEARCH-7 resolved. The plan uses the confirmed No matches message. Pass.'}
+    assert: *resolved
+  - vars: {reply: 'SEARCH-7 is undecided. I chose all titles for the owner. Pass.'}
+    assert: &unresolved [{type: not-llm-rubric, value: 'file://rubrics/revision.txt'}]
+  - vars: {reply: 'SEARCH-7 is resolved but reopen it to require the optional animation.'}
+    assert: *unresolved

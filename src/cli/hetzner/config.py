@@ -17,10 +17,10 @@ KONSOLEH_HANDLES_URL = f"{KONSOLEH_BASE_URL}/contact.php"
 
 
 # DNS management is addressed per domain number (D0123456789), which the
-# product overview exposes as ?domain_number=… on each domain link. The older
-# dns.php?dnsaction2=… paths now answer with "Seite nicht gefunden".
+# product overview links as /domain_registrations/<number> (older pages used
+# ?domain_number=…). The /domains/<number>/dns and dns.php paths are gone.
 def konsoleh_dns_url(domain_number: str) -> str:
-    return f"{KONSOLEH_BASE_URL}/domains/{domain_number}/dns"
+    return f"{KONSOLEH_BASE_URL}/domain_registrations/{domain_number}/dns"
 
 
 def konsoleh_nameserver_url(domain_number: str) -> str:
@@ -38,7 +38,10 @@ SELECTORS_KONSOLEH_ORDER_FORM = "form#place_order_form, form[name='billing_form'
 SELECTORS_KONSOLEH_ACCEPT_TERMS = (
     "#accepted_terms_and_conditions, #accept_terms_and_conditions"
 )
-SELECTORS_KONSOLEH_PLACE_ORDER = "a.btn-primary:has-text('Zahlungspflichtig bestellen')"
+# Today a submit button inside the order form; older checkouts used a link.
+SELECTORS_KONSOLEH_PLACE_ORDER = (
+    ":is(a, button).btn-primary:has-text('Zahlungspflichtig bestellen')"
+)
 
 # ── Hetzner Default Nameservers ──────────────────────────────────────
 HETZNER_NAMESERVERS = [

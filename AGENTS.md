@@ -1,5 +1,9 @@
 # Startup CLI contributor instructions
 
+Use `startup` as the only public CLI. Add Factory commands under `startup factory`.
+Keep helpers internal. Do not install or document separate executables for users.
+See [the single CLI decision](docs/adr/0001-single-cli.md).
+
 The `startup` CLI lets developers and coding agents ship a startup in their own
 accounts. Product reference: [Deploy Your Startup](https://deploy-your-startup.com)
 and its [quickstart](https://deploy-your-startup.com/get-started). The public
@@ -20,6 +24,7 @@ mise run test-vault
 | Topic | Source |
 |---|---|
 | Tests and completion claims | [Testing policy](docs/testing-policy.md) |
+| Skills, AGENTS.md, prompts and agent workflows | [Behavioral evaluation rule](docs/testing-policy.md#coding-agent-behavior), [ADR 0003](docs/adr/0003-behavioral-agent-evaluations.md), [runnable suites](evals/README.md) |
 | Vault handling changes | [Ansible Vault compatibility](docs/vault-compatibility.md) |
 | Shared clusters | [Shared startup clusters](docs/shared-clusters.md) |
 | README, quickstarts, examples | [Writing public documentation](docs/public-documentation.md) |
@@ -33,6 +38,10 @@ mise run test-vault
   repositories (`tests/test_sync_versioning_integration.py`).
 - SSH commands run against a real SSH server in a local Docker container; only
   Kubernetes gets a stand-in (`tests/test_shared_cluster_data_integration.py`).
+- Cover agent behavior changes with evaluations. Preview only by default.
+  Each live run (including controls and retries) requires explicit owner approval
+  of scope, models and token budget. Use the budgeted runner. Never auto-resume.
+  The full matrix requires a separate explicit request and `--confirm-matrix`.
 - Replace a nearby unit test of a routine helper with an integration scenario.
 
 ## Repository workflow

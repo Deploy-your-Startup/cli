@@ -30,6 +30,28 @@ Record uncovered flows in project documentation or issues and extend coverage as
 those flows are changed. Keep optional provider checks explicit and record the
 credentials or environment they require without storing secrets.
 
+## Coding-agent behavior
+
+Whenever a change introduces or modifies expected coding-agent behavior through
+skills, AGENTS.md, prompts, templates or agent workflows, add or update a
+behavioral evaluation in the [shared Promptfoo suite](../evals/README.md).
+[ADR 0003](adr/0003-behavioral-agent-evaluations.md) explains the approach.
+
+- Write realistic owner requests and test observable behavior, not wording. Cover
+  when the agent should act differently and when it must not, such as a needless
+  question.
+- Use deterministic assertions for files and other verifiable outcomes, and
+  `llm-rubric` only for meaning in free text.
+- Give every rubric an accepted and a rejected reply in `judge-controls.yaml`.
+- Preview first. Every live run, including controls and retries, requires
+  explicit owner approval of scope, models and token budget. Use the budgeted
+  runner. Never wait for quota resets or restart automatically.
+- The full matrix needs a separate explicit request and `--confirm-matrix`.
+  Record authorized comparisons, passes per scenario, models, consumption,
+  stops and unverified skips in the pull request.
+
+Changes that cannot affect agent behavior, such as fixing a typo, need none; say so.
+
 ## CI and release evidence
 
 A green pipeline means the enabled checks passed. It does not prove complete
@@ -79,3 +101,26 @@ the request. Keep production domain restrictions unchanged. These domain checks
 do not apply to `URLSession`; a successful native request does not establish
 WKWebView compatibility. See
 [WebKit's App-Bound Domains documentation](https://webkit.org/blog/10882/app-bound-domains/).
+
+## Private Factory installation
+
+Run `mise run test tests/test_factory_remote_integration.py` for target validation,
+host key rejection, dry run, cancellation, namespace conflicts and repeat
+installation over real SSH. On a dedicated, authorized private VM verify an
+empty install, authenticated state, repeated install, status and browser access
+using [the pilot instructions](remote-factory.md). Use synthetic data only.
+
+## Local Factory skills and actions
+
+Run `STARTUP_TEST_FACTORY_ENGINE=1 mise run test tests/test_factory_harness_integration.py`
+to include the real pinned engine on a fresh machine. Git and uv need network
+access on the first run. The suite checks the single executable, station access,
+committed reads, denied paths, modified packages and process exit status.
+
+### SSH access coverage
+
+`test_kube_tunnel_e2e.py` exercises a fresh diagnostic and a rejected policy
+alongside real SSH and native Kubernetes reconnects. BYOS enrollment and denied
+access run in `test_byos_finalize_integration.py`. The real bootstrap fixture
+in `test_kpis_bootstrap_integration.py` checks the generated CI key. Provider
+acceptance of hybrid signatures requires separate verification.

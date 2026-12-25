@@ -1,6 +1,6 @@
 ---
 name: deploy-your-startup
-description: Use when the user wants to install, set up or operate the Deploy Your Startup `startup` CLI — create a new startup or landing page (`startup bootstrap`), check prerequisites (`startup doctor`), deploy or provision servers, manage Ansible Vault secrets, sync shared deployment workflows or update an application template. Also use when a repository contains `deployment/group_vars`, `.copier-answers.yml` or workflows that call `deploy-your-startup`.
+description: Use when the user wants to install, set up or operate the Deploy Your Startup `startup` CLI — create a new startup or landing page (`startup bootstrap`), check prerequisites (`startup doctor`), deploy or provision servers, manage Ansible Vault secrets, sync shared deployment workflows or update an application template. Use it before adding a Kubernetes workload or setting CPU or memory requests and limits. Also use when a repository contains `deployment/group_vars`, `.copier-answers.yml` or workflows that call `deploy-your-startup`.
 ---
 
 # Deploy Your Startup
@@ -241,6 +241,53 @@ replace servers, delete data or interrupt the site. Explain what will change
 and get an explicit yes before running them. Never add
 `--allow-worker-teardown` unless the user asked for workers to be removed.
 
+### Resource requests and limits
+
+Apply this whenever you add a workload, bring an existing application into the
+project or change `resources` in a manifest. Never invent CPU or memory limits.
+
+1. List the affected containers. Look for evidence: the current limits of an
+   existing installation, `docker stats`, `kubectl top pod --containers`, or the
+   vendor's documented minimum. Name the source; if there is no measurement, say so.
+2. Standard web services keep the template's values without a question. For mail
+   servers, databases, search, queues, JVM, AI, media processing and anything
+   else stateful or memory-heavy, **ask the owner before writing the manifest**.
+   Ask once for all services and always cover these three points:
+   - **Whether:** "Do you want limits at all?" Above its memory limit a container
+     is killed (`OOMKilled`); without one it can exhaust the server. Skip this
+     point on a shared cluster, where a limit always applies (step 4).
+   - **How high:** which requests and limits. Offer a proposal only with its evidence.
+   - **Evidence:** the measured usage, or the plain statement that you have no
+     measurement for this service.
+
+   End your reply with the question itself. Stating that a decision is missing is
+   not a question.
+
+   Decisions the owner already made need no second question. That includes "no
+   limits" on their own cluster: follow it and name the risk in one sentence. If
+   nobody can answer, leave the manifest unwritten and report the open question.
+3. Record the decision next to the values, for example
+   `# resources: confirmed by owner, measured 1.8Gi peak`.
+4. On a shared cluster (`startup_namespace_policy: true`) "no limit" does not
+   exist: a container without its own values silently gets a 1 CPU / 1 GiB limit.
+   Set explicit values there, check that the sum fits `startup_namespace_quota`
+   (default 4 GiB of memory limits per startup) and the server, including the
+   second pod during a rolling update. Ask before raising the quota. If the owner
+   asks for no limits there, explain this and ask for a value before writing.
+5. After deploying, read the resource report at the end of the Ansible output.
+   It names containers that inherited the shared default, were `OOMKilled` or
+   were rejected by the quota. Local checks cannot show this.
+
+Vertical Pod Autoscaler (VPA) helps to correct values later; it does not replace
+the question. Offer it for single-instance, memory-heavy services. The shared
+role installs only the recommender, so it never changes or restarts pods. With a
+deploy release that contains the role, the cluster owner sets
+`vertical_pod_autoscaler_enabled: true` in `deployment/group_vars/all.yml` and
+deploys. Then add a `VerticalPodAutoscaler` with `updateMode: "Off"` beside the
+service's manifest. After several days of normal load, read
+`kubectl describe vpa <name>`, show the owner the recommendation and ask before
+changing the manifest.
+
 ## Shared clusters
 
 For mutually trusted startups in the same owner's accounts, bootstrap one
@@ -471,9 +518,7 @@ Run bootstrap from inside the Factory to use `projects/startups` automatically.
 Created Git repositories are registered in `projects.yaml`, including after a
 partial bootstrap. Do not invent `deployed`, `url` or `kubectl_context` values;
 verify their live state first. To register an existing startup cloned into this
-folder, use `startup factory register projects/startups/<name>`. Sprowi is optional:
-`mise exec -- ./scripts/init.sh --with-sprowi` requires Docker Sandboxes and an
-engine credential.
+folder, use `startup factory register projects/startups/<name>`. Manage discovery and feature runs in Factory Hub.
 
 The Factory is its own Git repository; setup makes the first commit. Onboarding
 offers a private GitHub backup; `startup factory init --github --project-dir

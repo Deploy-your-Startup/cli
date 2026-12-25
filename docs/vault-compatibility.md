@@ -25,6 +25,10 @@ preserves behavior without exercising it.
   do not corrupt them. Check that secrets never enter child-process arguments
   or diagnostic output; only an explicitly requested secret-read result may
   contain plaintext on stdout.
+- Ansible 15 (ansible-core 2.22) masks decrypted Vault values in playbook output
+  as `$REDACTED$`. Keep `no_log: true` on tasks that handle secrets: masking only
+  matches the exact value, so Base64 copies and values that reach a playbook
+  through the environment, such as `HCLOUD_TOKEN`, are not covered.
 - Run the template integration matrix for Vault changes: render the real
   Django/FastAPI and Vue + Django/FastAPI templates at pinned public revisions,
   then exercise single-field, mixed multi-file and all-field updates, dry runs,

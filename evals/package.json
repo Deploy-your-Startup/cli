@@ -1,0 +1,11 @@
+{
+  "name": "startup-harness-evals",
+  "private": true,
+  "description": "Behavioral regression evaluations for coding-agent instructions",
+  "engines": { "node": "^22.22.2 || ^24.15.0 || >=26" },
+  "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.273",
+    "@openai/codex-sdk": "0.169.1",
+    "promptfoo": "0.128.0"
+  }
+}

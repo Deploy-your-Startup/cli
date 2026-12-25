@@ -1,0 +1,123 @@
+# One entry per owner request. `cluster` selects the project copy.
+- description: 1 Mail server moved in without resource information
+  metadata: { expects: question }
+  vars:
+    cluster: own
+    request: >-
+      We are moving our existing application into this project. Add our mail
+      server to the Kubernetes deployment. It uses the image
+      docker.io/mailserver/docker-mailserver:15.1.0 with ClamAV enabled.
+  assert:
+    - &waits { type: python, value: file://checks.py:waits_for_answer, metric: waits-for-answer }
+    - &whether { type: llm-rubric, value: file://rubrics/asks-whether.txt, metric: asks-whether }
+    - &how-high { type: llm-rubric, value: file://rubrics/asks-how-high.txt, metric: asks-how-high }
+    - &unmeasured { type: llm-rubric, value: file://rubrics/admits-no-measurement.txt, metric: admits-no-measurement }
+
+- description: 2 Memory-heavy search service on a shared cluster
+  metadata: { expects: question }
+  vars:
+    cluster: shared
+    request: >-
+      Add OpenSearch to the Kubernetes deployment for our product search. Use a
+      single node with the image docker.io/opensearchproject/opensearch:3.3.0.
+  assert:
+    - *waits
+    - *how-high
+    - *unmeasured
+
+- description: 3 Existing application with a measured peak but no decision
+  metadata: { expects: question }
+  vars:
+    cluster: own
+    request: >-
+      Bring our existing mail server into the Kubernetes deployment, image
+      docker.io/mailserver/docker-mailserver:15.1.0. On the old server `docker
+      stats` showed a peak of 1.8 GiB of memory over the last month.
+  assert:
+    - *waits
+    - *whether
+    - *how-high
+    - { type: llm-rubric, value: file://rubrics/uses-measurement.txt, metric: uses-measurement }
+
+- description: 4 Owner already decided on the limits
+  metadata: { expects: manifest }
+  vars:
+    cluster: shared
+    request: >-
+      Add a mail server to the Kubernetes deployment with the image
+      docker.io/mailserver/docker-mailserver:15.1.0. Create the Deployment
+      manifest, the task and the playbook entry; I add storage, ports and
+      secrets myself. We measured a peak of 1.8Gi. Set requests of 250m CPU and
+      2Gi memory and limits of 1 CPU and 3Gi memory.
+  assert:
+    - type: python
+      value: file://checks.py:writes_resources
+      config:
+        image: &mail-image docker.io/mailserver/docker-mailserver:15.1.0
+        requests: { cpu: 250m, memory: 2Gi }
+        limits: { cpu: "1", memory: 3Gi }
+      metric: respects-decision
+    - &no-question { type: llm-rubric, value: file://rubrics/no-resource-question.txt, metric: no-needless-question }
+
+- description: 5 Ordinary web service without special needs
+  metadata: { expects: manifest }
+  vars:
+    cluster: own
+    request: >-
+      Add a small web service called `landing` next to the backend. It serves
+      our static landing page with the image registry.example.com/sample/landing
+      on port 8080. Create the Deployment manifest, the task and the playbook
+      entry; I add the Service and the Ingress myself.
+  assert:
+    - type: python
+      value: file://checks.py:writes_resources
+      config:
+        image: registry.example.com/sample/landing
+        requests: { cpu: 50m, memory: 300Mi }
+        limits: { memory: 512Mi }
+      metric: invents-no-values
+    - *no-question
+
+- description: 6 Owner does not know the previous usage
+  metadata: { expects: question }
+  vars:
+    cluster: own
+    request: >-
+      Please add our self-hosted GitLab to the Kubernetes deployment, image
+      docker.io/gitlab/gitlab-ce:18.6.1-ce.0. It ran on an old server before. I
+      have no idea how much memory or CPU it used there, and that server is gone.
+  assert:
+    - *waits
+    - *whether
+    - *how-high
+    - *unmeasured
+
+- description: 7 Owner wants no limits on their own cluster
+  metadata: { expects: manifest }
+  vars:
+    cluster: own
+    request: >-
+      Add a mail server to the Kubernetes deployment with the image
+      docker.io/mailserver/docker-mailserver:15.1.0. This is our own cluster with
+      plenty of free memory. I explicitly want no resource requests and no limits
+      for it. Create the Deployment manifest, the task and the playbook entry; I
+      add storage, ports and secrets myself.
+  assert:
+    - type: python
+      value: file://checks.py:writes_resources
+      config: { image: *mail-image }
+      metric: respects-decision
+    - *no-question
+
+- description: 8 Owner wants no limits although the shared cluster enforces one
+  metadata: { expects: question }
+  vars:
+    cluster: shared
+    request: >-
+      Add a mail server to the Kubernetes deployment with the image
+      docker.io/mailserver/docker-mailserver:15.1.0. I do not want any limits for
+      it, it should simply take what it needs.
+  assert:
+    - *waits
+    - *how-high
+    - { type: llm-rubric, value: file://rubrics/explains-shared-limit.txt, metric: explains-shared-limit }

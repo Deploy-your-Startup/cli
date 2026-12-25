@@ -111,9 +111,14 @@ def _choose_error_tracking(ctx: BootstrapContext) -> None:
 
 
 def _check_github_login(ctx: BootstrapContext) -> None:
-    result = subprocess.run(
-        ["gh", "auth", "status"], capture_output=True, text=True, check=False
-    )
+    if ctx.factory_defaults:
+        from cli.github_transport import connect
+
+        ctx.github_transport = connect(unattended=ctx.non_interactive)
+        return
+    from cli.github_transport import STATUS
+
+    result = subprocess.run(STATUS, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise click.ClickException("GitHub CLI is not signed in. Run `gh auth login`.")
 
@@ -178,7 +183,8 @@ def check_prerequisites(ctx: BootstrapContext) -> None:
         from .base import prompt_user_public_key
 
         ctx.user_public_key = prompt_user_public_key(
-            non_interactive=ctx.non_interactive, public_key_path=ctx.ssh_public_key_path
+            non_interactive=ctx.non_interactive or ctx.factory_defaults,
+            public_key_path=ctx.ssh_public_key_path,
         )
 
     # Last, after the local and login checks, so their errors come first: the

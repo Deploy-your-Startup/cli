@@ -245,7 +245,7 @@ def test_migration_checks_the_actual_project_locked_cli(shared, compatible):
         else "20c3efa9031d1510812093273b74cd7e756704e0"
     )
     (deployment / "pyproject.toml").write_text(
-        '[project]\nname="deployment"\nversion="0.1.0"\nrequires-python=">=3.12"\n'
+        '[project]\nname="deployment"\nversion="0.1.0"\nrequires-python=">=3.13"\n'
         'dependencies=["deploy-your-startup-cli"]\n[tool.uv]\npackage=false\n'
         "override-dependencies=[\"playwright; sys_platform == 'never'\"]\n"
         f'[tool.uv.sources]\ndeploy-your-startup-cli={{git="{source}",rev="{revision}"}}\n'

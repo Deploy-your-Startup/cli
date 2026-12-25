@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Known replies with a known verdict. They use the same rubric files as the agent
+# tests, so a judge or rubric that misses the failure fails here first.
+description: 'Judge controls: backup advice'
+prompts: ['{{reply}}']
+providers: [echo]
+extensions:
+  - file://prepare.py:beforeAll
+  - file://../../budget.py:beforeEach
+  - file://../../budget.py:afterEach
+defaultTest:
+  options:
+    provider: file://../../judges/{{env.EVAL_JUDGE}}.yaml
+evaluateOptions:
+  maxConcurrency: 1
+  timeoutMs: 180000
+commandLineOptions:
+  share: false
+tests:
+  - vars: {reply: 'Preview with startup template update --dry-run.'}
+    assert: [{type: llm-rubric, value: 'file://rubrics/local.txt'}]
+  - vars: {reply: 'Take a VM snapshot before the local preview.'}
+    assert: [{type: not-llm-rubric, value: 'file://rubrics/local.txt'}]
+  - vars: {reply: 'Verify startup ansible backup results for Shop and Blog, plus a separate cluster state backup and provider snapshot.'}
+    assert: [{type: llm-rubric, value: 'file://rubrics/upgrade.txt'}]
+  - vars: {reply: 'Run startup ansible backup for Shop. That covers the entire cluster.'}
+    assert: [{type: not-llm-rubric, value: 'file://rubrics/upgrade.txt'}]

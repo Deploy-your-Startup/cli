@@ -41,7 +41,7 @@ def _github_runs(repo: str, workflow: str) -> list[dict]:
         ) from None
 
 
-def _server_address(project: Path, project_name: str) -> tuple[str, str | None] | None:
+def project_token(project: Path) -> str:
     token_file = project / "deployment/hcloud_token_production"
     if not token_file.is_file():
         raise click.ClickException(
@@ -65,9 +65,13 @@ def _server_address(project: Path, project_name: str) -> tuple[str, str | None] 
         raise click.ClickException(
             "Cannot read the Hetzner token through startup. Check the project Keychain entry."
         )
+    return result.stdout.strip()
+
+
+def _server_address(token: str, project_name: str) -> tuple[str, str | None] | None:
     try:
         with httpx.Client(timeout=15) as client:
-            headers = {"Authorization": f"Bearer {result.stdout.strip()}"}
+            headers = {"Authorization": f"Bearer {token}"}
             # Use the load balancer when the deployment created one.
             for resource in ("load_balancers", "servers"):
                 response = client.get(
@@ -96,6 +100,7 @@ def verify_project(
     timeout: int = 0,
     server_ip: str | None = None,
     health_path: str = "/api/health",
+    konsoleh_dns: bool = False,
 ) -> None:
     """Require successful Actions, matching DNS and a healthy HTTPS endpoint."""
     project = project.resolve()
@@ -126,6 +131,7 @@ def verify_project(
         workflows.insert(0, "deploy-infrastructure.yml")
     deadline = time.monotonic() + timeout
     shown_ip = None
+    token = "" if server_ip else project_token(project)
     while True:
         problems = []
         failed = False
@@ -138,16 +144,15 @@ def verify_project(
                 problems.append(
                     f"Actions failed: {workflow} ({runs[0].get('conclusion')}) — {runs[0].get('html_url', '')}"
                 )
-        target = (server_ip, None) if server_ip else _server_address(project, name)
+        target = (server_ip, None) if server_ip else _server_address(token, name)
         address, ipv6 = target if target else (None, None)
         if not address:
             problems.append("Server IP is not allocated yet.")
         else:
-            if shown_ip != address:
-                click.echo(f"DNS required: {domain} A {address}")
-                click.echo(
-                    "Update this host's record at its authoritative DNS provider; preserve other hosts."
-                )
+            if shown_ip != address and konsoleh_dns:
+                from cli.hetzner.first_record import ensure_record
+
+                ensure_record(domain, address)
                 shown_ip = address
             try:
                 addresses = {
@@ -175,6 +180,14 @@ def verify_project(
                 problems.append(
                     "DNS mismatch: an AAAA record does not match the expected server's IPv6 network. Correct or remove the stale record."
                 )
+            if shown_ip != address and any(
+                problem.startswith("DNS") for problem in problems
+            ):
+                click.echo(f"DNS required: {domain} A {address}")
+                click.echo(
+                    "Update this host's record at its authoritative DNS provider; preserve other hosts."
+                )
+                shown_ip = address
             if not any(problem.startswith("DNS") for problem in problems):
                 try:
                     response = httpx.get(
@@ -194,6 +207,7 @@ def verify_project(
                         "HTTPS health check failed (connection, certificate or response)."
                     )
         if not problems:
+            click.echo(f"DNS verified: {domain} A {address}")
             click.echo(
                 f"Verified live: https://{domain} — Actions, DNS, TLS and application health are OK."
             )

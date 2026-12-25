@@ -42,9 +42,12 @@ LOOKUP_PAGE = """<html><body>
   <button type="submit" id="next_button">Weiter</button>
 </form></body></html>"""
 
-CURRENT_ORDER_PAGE = """<html><body>
-<div id="domain"><a href="/orders/domain_registration">Auswählen</a></div>
-</body></html>"""
+# As served in December 2026: #domain is the section heading, not the card's container.
+CURRENT_ORDER_PAGE = """<html><body><div id="order">
+<h1 id="domain">Domains</h1>
+<div class="row"><div class="card"><h2>Domainregistrierung</h2>
+  <a class="btn btn-primary btn-select" href="/orders/domain_registration">Auswählen</a>
+</div></div></div></body></html>"""
 
 CURRENT_LOOKUP_PAGE = (
     LOOKUP_PAGE.replace('action="/order.php"', 'action="/orders/validate_domain"')
@@ -57,6 +60,31 @@ CURRENT_LOOKUP_PAGE = (
         'id="custom_nameservers" name="custom_nameservers"',
     )
     .replace('value=".de">.de<', 'value=".de">.de (5,83 €)<')
+    .replace(
+        '<button type="submit" id="next_button">',
+        '<button type="button" id="next_button" disabled>',
+    )
+    .replace("<form", "<kh-domain-selection><form")
+    .replace(
+        "</form>",
+        """</form></kh-domain-selection>
+<script>
+// Like KonsoleH's component: leaving the name field starts a slow server check
+// that disables "Weiter"; a click meanwhile is ignored, not queued.
+const next = document.getElementById('next_button');
+const name = document.getElementById('domain_name_without_tld');
+const ready = () => { next.disabled = name.value.length === 0; };
+document.getElementById('tld_select').addEventListener('change', ready);
+name.addEventListener('change', async () => {
+  next.disabled = true;
+  await fetch('/xhr/domain.php?domainName=' + name.value + '&func=convertToPunycode');
+  ready();
+});
+next.addEventListener('click', () => {
+  if (!next.disabled) document.getElementById('domain_lookup_form').submit();
+});
+</script>""",
+    )
 )
 
 
@@ -127,9 +155,13 @@ def current_summary(body):
             'id="place_order_form" action="/orders/place_order_domain"',
         )
         .replace("accept_terms_and_conditions", "accepted_terms_and_conditions")
+        # Since December 2026 the order button is a submit button in the form.
         .replace(
-            "document.forms.billing_form.submit()",
-            "document.getElementById('place_order_form').submit()",
+            """</form>
+<a class="btn btn-primary" href="#"
+   onclick="document.forms.billing_form.submit();return false;">Zahlungspflichtig bestellen</a>""",
+            """  <button class="btn btn-primary" type="submit">Zahlungspflichtig bestellen</button>
+</form>""",
         )
     )
 
@@ -187,10 +219,18 @@ def konsoleh(monkeypatch, tmp_path):
             elif not state["signed_in"]:
                 self.redirect("/auth.php")
             elif state.get("current_checkout"):
-                if self.path == "/orders":
+                if self.path.startswith("/xhr/domain.php"):
+                    time.sleep(1)
+                    self.respond('"ok"')
+                elif self.path == "/orders":
                     self.respond(CURRENT_ORDER_PAGE)
                 elif self.path == "/orders/domain_registration":
-                    self.respond(CURRENT_LOOKUP_PAGE)
+                    # Optionally only reachable from the order page's own link.
+                    linked = self.headers.get("Referer", "").endswith("/orders")
+                    if state.get("link_only") and not linked:
+                        self.respond(CURRENT_ORDER_PAGE)
+                    else:
+                        self.respond(CURRENT_LOOKUP_PAGE)
                 else:
                     self.send_error(404)
             elif state.get("busy_order_page"):
@@ -315,6 +355,26 @@ def test_current_orders_route_reaches_price_with_default_nameservers(
     assert "Price:  5,83 € (jährlich)" in result.output
     assert konsoleh["domain"] == "sample.de"
     assert konsoleh["custom_nameservers"] is None
+    assert konsoleh["orders"] == []
+
+
+def test_domain_product_link_is_found_outside_the_domains_heading(
+    konsoleh, monkeypatch
+):
+    # GIVEN today's order page, where #domain is only the section heading, and a
+    # registration form KonsoleH serves only after its own "Auswählen" link.
+    konsoleh["current_checkout"] = True
+    konsoleh["link_only"] = True
+    konsoleh["contacts"] = CONTACTS[:1]
+    monkeypatch.setattr(
+        config, "KONSOLEH_ORDER_URL", config.KONSOLEH_BASE_URL + "/orders"
+    )
+    # WHEN the CLI opens the domain registration.
+    result = order("sample.de")
+    # THEN it follows the product link and reaches the price without an order.
+    assert result.exit_code == 1, result.output
+    assert "did not show the product order form" not in result.output
+    assert "Price:  5,83 € (jährlich)" in result.output
     assert konsoleh["orders"] == []
 
 

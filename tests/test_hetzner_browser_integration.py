@@ -173,3 +173,34 @@ def test_create_token_waits_for_delayed_add_button(
                 assert pending["tokens"] == []
 
     asyncio.run(scenario())
+
+
+def test_konsoleh_adds_only_missing_host(monkeypatch, tmp_path):
+    from cli.hetzner.first_record import record_target, submit_record
+    from cli.hetzner.robot import HetznerKonsoleHAutomation
+
+    monkeypatch.setenv("STARTUP_BROWSER", "chromium")
+    monkeypatch.setattr(config, "CHROME_USER_DATA_DIR", tmp_path / "profile")
+    assert record_target("app.example.co.uk") == ("example.co.uk", "app")
+    from click import UsageError
+
+    with pytest.raises(UsageError):
+        record_target("example.com")
+
+    async def scenario():
+        async with HetznerKonsoleHAutomation(headless=True) as bot:
+            page = bot.page
+            html = """<meta charset="utf-8"><h1>example.com</h1><form onsubmit="event.preventDefault();document.querySelector('p').textContent=this.elements[1].value+'.example.com'">
+            Wert<input value="A"><input><input><input><input><button>Hinzufügen</button></form><p></p>"""
+            await page.route(
+                "**/*", lambda route: route.fulfill(content_type="text/html", body=html)
+            )
+            await page.goto("https://console.hetzner.com/test/records")
+            with pytest.raises(ClickException, match="active DNS zone"):
+                await submit_record(page, "other.example.com", "app", "192.0.2.1")
+            await submit_record(page, "example.com", "app", "192.0.2.1")
+            assert await page.locator("input").nth(2).input_value() == "192.0.2.1"
+            with pytest.raises(ClickException, match="already exists"):
+                await submit_record(page, "example.com", "app", "192.0.2.2")
+
+    asyncio.run(scenario())

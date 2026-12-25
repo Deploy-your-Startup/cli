@@ -53,11 +53,13 @@ def doctor_environment(tmp_path):
     gh.write_text(
         "#!/bin/sh\n"
         'printf "%s\\n" "$*" >> "$DOCTOR_GH_CALLS"\n'
-        '[ "$*" = "auth status" ] || exit 99\n'
+        'if [ "$1" = api ]; then echo test-owner; exit 0; fi\n'
+        '[ "$*" = "auth status --hostname github.com --active" ] || exit 99\n'
         'echo "synthetic-private-token" >&2\n'
         'case "$DOCTOR_GH_STATUS" in\n'
         "  authenticated) echo \"Token scopes: 'workflow', 'read:packages'\" ;;\n"
         "  missing-scopes) echo \"Token scopes: 'repo'\" ;;\n"
+        "  ssh) echo \"Token scopes: 'repo', 'write:packages'\" ;;\n"
         "  denied) exit 1 ;;\n"
         "  *) exit 99 ;;\n"
         "esac\n"
@@ -118,7 +120,10 @@ def test_doctor_reports_passes_and_missing_prerequisites(
     assert "\x1b[" not in result.stdout
     assert "OK  " not in result.stdout
     assert "MISSING" not in result.stdout
-    assert Path(doctor_environment["DOCTOR_GH_CALLS"]).read_text() == "auth status\n"
+    assert (
+        Path(doctor_environment["DOCTOR_GH_CALLS"]).read_text()
+        == "auth status --hostname github.com --active\n"
+    )
 
 
 def test_doctor_uses_green_checks_and_red_crosses_in_a_terminal(
@@ -284,3 +289,34 @@ def test_doctor_checks_factory_tools_without_installing(
         assert (binaries / tool).exists() == installed
     if not installed:
         assert "brew install mise yq" in result.stdout
+
+
+@pytest.mark.parametrize("account", ["test-owner", "unrelated"])
+def test_doctor_checks_ssh_identity_before_accepting_workflow_push(
+    tmp_path, doctor_environment, account
+):
+    # GIVEN an active package token without workflow scope and a separate SSH identity.
+    ssh = tmp_path / "bin/ssh"
+    ssh.write_text(f"""#!/bin/sh
+echo "Hi {account}! You've successfully authenticated, but GitHub does not provide shell access." >&2
+exit 1
+""")
+    ssh.chmod(0o755)
+    doctor_environment["DOCTOR_GH_STATUS"] = "ssh"
+    for key in ("GIT_SSH", "GIT_SSH_COMMAND"):
+        doctor_environment.pop(key, None)
+    # WHEN the CLI checks whether workflow files can be pushed
+    result = subprocess.run(
+        [sys.executable, "-m", "cli.startup", "doctor"],
+        check=False,
+        env=doctor_environment,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    # THEN only the same account satisfies the check and no token is printed.
+    assert ("✓ GitHub workflow + package scopes" in result.stdout) == (
+        account == "test-owner"
+    )
+    assert "synthetic-private-token" not in result.stdout + result.stderr

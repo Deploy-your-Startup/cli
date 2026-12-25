@@ -21,6 +21,7 @@ from .kubeconfig_files import (
     configure_context as _configure_kubeconfig_context,  # used by tests
 )
 from .playbook_inputs import BYOS_INVENTORY
+from .ssh_policy import ansible_policy
 from .vault_backends import (
     PasswordNotFound,
     get_backend,
@@ -138,6 +139,7 @@ def _ansible_env(
 ) -> dict[str, str]:
     """Build an environment dict with ANSIBLE_CONFIG pointing to the shared config."""
     env = os.environ.copy()
+    ansible_policy(env, working_dir)
     ansible_cfg = working_dir / shared_dir / "ansible.cfg"
     if ansible_cfg.exists():
         env["ANSIBLE_CONFIG"] = str(ansible_cfg)

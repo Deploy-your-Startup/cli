@@ -12,15 +12,20 @@ from pathlib import Path
 import click
 import yaml
 
+from cli import factory_app, factory_artifacts, factory_harness
 from cli import wizard_output as ui
+from cli.factory_channels import channels
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
 from cli.factory_progress import checkpoint, resume_plan, setup_workspace, show_status
+from cli.factory_runs import runs
+from cli.first_startup import FirstStartup
+from cli.remote_factory.commands import remote
 from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
 FACTORY_TEMPLATE = "https://github.com/Deploy-your-Startup/startup-factory-template.git"
-FACTORY_VERSION = "80e7fea9914293dab72b81aacb4449d2d876a799"
+FACTORY_VERSION = "80a1e21b1db49cdf3cbe38b12c8b4514ae780384"
 MARKER = ".startup-factory.yml"
 
 
@@ -144,6 +149,7 @@ def register_project(project: Path) -> None:
             raise click.ClickException(
                 f"Factory project {project.name} already points at another repository; review projects.yaml."
             )
+        factory_app.sync_registered(root)
         return
     # Replace only the YAML list span, keeping surrounding owner comments and tooling intact.
     document = yaml.compose(text)
@@ -182,6 +188,7 @@ def register_project(project: Path) -> None:
         pending.unlink(missing_ok=True)
     ui.success(f"Registered {project.name} in {path}.")
     commit_registration(root, project.name)
+    factory_app.sync_registered(root)
 
 
 def resolve_source(source: str) -> str:
@@ -222,6 +229,8 @@ def creation_state(
     destination: Path, source: str, version: str, setup: bool
 ) -> WorkspaceState:
     state = WorkspaceState.find(destination)
+    if state and state.data["step"] == "complete" and not destination.exists():
+        state = None
     if state and (
         state.data["source"] != source
         or (state.data["step"] != "complete" and state.data["version"] != version)
@@ -298,13 +307,20 @@ def initialize_factory(
                 "Back up privately on GitHub: startup factory init --github "
                 f"--project-dir {shlex.quote(str(destination))}"
             )
-        ui.info("Sprowi is optional: mise exec -- ./scripts/init.sh --with-sprowi")
+        ui.info("Manage discovery and feature runs in Factory Hub.")
     return destination
 
 
 @click.group()
 def factory():
     """Create your local startup portfolio and reusable agent workspace."""
+
+
+factory.add_command(factory_harness.skills)
+factory.add_command(factory_harness.actions)
+factory.add_command(remote)
+factory.add_command(channels)
+factory.add_command(runs)
 
 
 @factory.command("init")
@@ -362,11 +378,41 @@ def status(project_dir: Path | None):
 
 
 @factory.command("onboard")
+@click.option(
+    "--artifact-storage",
+    type=click.Choice(["local", "github"]),
+    help="Keep planning files local or archive approved files in a private owner repository.",
+)
 @click.option("--project-dir", type=click.Path(file_okay=False, path_type=Path))
 @click.option("--template", "source", hidden=True)
 @click.option("--version", hidden=True)
 @click.option(
     "--resume", is_flag=True, help="Resume the saved Factory and continue onboarding."
+)
+@click.option(
+    "--upgrade-hub",
+    is_flag=True,
+    help="Upgrade a clean previous Hub checkout in place and restart it with existing data.",
+)
+@click.option(
+    "--base-domain", help="Domain you already own for the standard Hetzner app."
+)
+@click.option("--project-name", help="Repository name (default: first domain label).")
+@click.option("--github-username", help="GitHub owner (default: signed-in account).")
+@click.option("--max-monthly-cost", help="Gross monthly limit in the project currency.")
+@click.option(
+    "--hetzner-token-stdin", is_flag=True, help="Read the project token from stdin."
+)
+@click.option(
+    "--konsoleh-dns",
+    is_flag=True,
+    help="Add an unused subdomain A record in KonsoleH during verification.",
+)
+@click.option("--hub-only", is_flag=True, help="Open the Hub without deploying an app.")
+@click.option(
+    "--yes",
+    is_flag=True,
+    help="Accept the standard deployment within the specified cost limit.",
 )
 @click.pass_context
 def onboard(
@@ -375,40 +421,106 @@ def onboard(
     source: str | None,
     version: str | None,
     resume: bool,
+    upgrade_hub: bool,
+    **options,
 ):
-    """Set up your Factory, then guide you through your first startup."""
+    """Start the local Hub and guide an empty portfolio through its first deployment."""
+    plan = FirstStartup(
+        options["base_domain"],
+        options["project_name"],
+        options["github_username"],
+        options["max_monthly_cost"],
+        options["yes"],
+        options["hub_only"],
+        options["hetzner_token_stdin"],
+        options["konsoleh_dns"],
+    )
+    plan.validate()
+    if plan.unattended and not project_dir and not resume:
+        raise click.UsageError("--yes needs --project-dir or --resume.")
+    if upgrade_hub and plan.domain:
+        raise click.UsageError("Upgrade the Hub separately before deploying.")
+    root, url = prepare_onboarding(
+        project_dir,
+        source,
+        version,
+        resume,
+        upgrade_hub,
+        plan,
+        options["artifact_storage"],
+    )
+    if not upgrade_hub:
+        plan.start(ctx, root, url)
+
+
+def ask_factory_folder(source: str) -> Path:
+    # Suggest a free folder and ask again instead of ending onboarding when
+    # the chosen folder already holds something else.
+    default = factory_in_directory(Path.cwd()) or suggested_destination(source)
+    while True:
+        project_dir = Path(
+            ui.text_input(
+                "Factory folder",
+                default=str(default),
+                type=click.Path(file_okay=False),
+            )
+        )
+        problem = destination_problem(project_dir.expanduser().absolute(), source)
+        if not problem:
+            return project_dir
+        ui.error(f"{problem} Choose another folder.")
+
+
+def prepare_onboarding(
+    project_dir, source, version, resume, upgrade_hub, plan, storage=None
+):
+    def launch(folder):
+        selected = factory_artifacts.selection(
+            folder,
+            registry_document(folder)[1],
+            storage,
+            plan.owner,
+            not plan.unattended,
+        )
+        return factory_app.launch(folder, upgrade=upgrade_hub, artifacts=selected)
+
     if resume:
         project_dir, source, version, _state = resume_plan(
             project_dir, source, version, True
         )
     source = resolve_source(source or FACTORY_TEMPLATE)
     version = version or FACTORY_VERSION
-    if project_dir is None:
-        # Suggest a free folder and ask again instead of ending onboarding when
-        # the chosen folder already holds something else.
-        default = suggested_destination(source)
-        while True:
-            project_dir = Path(
-                ui.text_input(
-                    "Factory folder",
-                    default=str(default),
-                    type=click.Path(file_okay=False),
-                )
-            )
-            problem = destination_problem(project_dir.expanduser().absolute(), source)
-            if not problem:
-                break
-            ui.error(f"{problem} Choose another folder.")
+    project_dir = project_dir or ask_factory_folder(source)
+    existing = project_dir.expanduser().resolve()
+    if (
+        source == FACTORY_TEMPLATE
+        and is_factory(existing)
+        and (existing / "projects.yaml").is_file()
+        and not destination_problem(existing, source)
+    ):
+        registry_document(existing)
+        if factory_app.available():
+            return existing, launch(existing)
+    if upgrade_hub:
+        raise click.ClickException(
+            "Select an existing Factory with an accessible Hub to upgrade."
+        )
     try:
         destination = initialize_factory(
-            project_dir, source, version, True, show_next_steps=False, github=True
+            project_dir,
+            source,
+            version,
+            True,
+            show_next_steps=False,
+            github=not plan.unattended,
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         raise click.ClickException(str(exc)) from exc
-    ui.info("Factory ready. Now your first startup:")
-    from cli.startup import bootstrap
-
-    ctx.invoke(bootstrap, output_dir=str(destination / "projects/startups"))
+    if source == FACTORY_TEMPLATE and factory_app.available():
+        return destination, launch(destination)
+    if plan.hub_only or plan.unattended:
+        raise click.ClickException("Factory Hub unavailable. Check GitHub access.")
+    return destination, None
 
 
 @factory.command("register")

@@ -1,5 +1,7 @@
 """Real CLI, Copier and Git lifecycle; no account or infrastructure mutations."""
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -134,7 +136,7 @@ def test_creation_and_resume_preserve_owner_files(workspace):
         yaml.safe_load((destination / ".copier-answers.yml").read_text())["_commit"]
         == "v1.0.0"
     )
-    assert "Sprowi is optional" in second.stdout
+    assert "Manage discovery and feature runs in Factory Hub." in second.stdout
     assert str(destination / "projects/startups") not in first.stderr
 
 
@@ -893,3 +895,361 @@ def test_existing_factory_without_git_is_versioned_after_confirmation(
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert "owner-notes.md" in git(destination, "ls-files").stdout.split()
     assert log(remote) == log(destination)
+
+
+def test_onboard_existing_hub_checks_pilot_before_creating_a_startup(tmp_path):
+    # GIVEN an existing portfolio and a GitHub access check that fails transiently.
+    hub = tmp_path / "hub"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    registry = "projects: [{name: demo, repo: 'git@github.com:example/demo.git'}]\n"
+    (hub / "projects.yaml").write_text(registry)
+    gh = tmp_path / "gh"
+    gh.write_text("#!/bin/sh\necho 'service unavailable' >&2\nexit 1\n")
+    gh.chmod(0o755)
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\nexit 1\n")
+    docker.chmod(0o755)
+    # WHEN a user accepts the current hub as the installer's default.
+    result = cli(hub, "factory", "onboard", answers="\n", env={"PATH": str(tmp_path)})
+    # THEN a transient failure is actionable and does not create another startup.
+    assert result.returncode == 1
+    assert "Could not check Factory app access" in result.stderr
+    assert (hub / "projects.yaml").read_text() == registry
+    assert not (hub / "projects").exists()
+
+
+def test_register_retries_hub_connection_after_registry_is_saved(
+    workspace, tmp_path, monkeypatch
+):
+    from click.testing import CliRunner
+
+    from cli import factory_app
+    from cli.startup import cli as entrypoint
+
+    assert initialize(workspace).returncode == 0
+    source, hub = workspace
+    project = project_in(hub)
+    bindings = Path.home() / ".local/share/startup/factory-bindings"
+    bindings.mkdir(parents=True)
+    key = hashlib.sha256(str(hub.resolve()).encode()).hexdigest()
+    (bindings / f"{key}.json").write_text(
+        json.dumps(
+            {
+                "hub": str(hub.resolve()),
+                "checkout": str(source),
+                "port": 8788,
+                "local_checkouts": True,
+            }
+        )
+    )
+    monkeypatch.setattr(
+        factory_app, "REVISION", git(source, "rev-parse", "HEAD").stdout.strip()
+    )
+    # GIVEN a bound Hub with no portfolio playbook, the Hub owns the defaults.
+    # Record the external runtime invocation and fail once after registration.
+    tools = tmp_path / "runtime"
+    tools.mkdir()
+    log = tools / "calls"
+    runner = tools / "uv"
+    runner.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"log = Path({str(log)!r})\n"
+        "retry = log.exists()\n"
+        "with log.open('a') as f: print(json.dumps(sys.argv[1:]), file=f)\n"
+        "sys.exit(0 if retry else 1)\n"
+    )
+    runner.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ["PATH"])
+    args = ["factory", "register", str(project)]
+    failed = CliRunner().invoke(entrypoint, args)
+    assert failed.exit_code != 0 and "Hub onboarding failed" in failed.output
+    saved = (hub / "projects.yaml").read_bytes()
+    retry = CliRunner().invoke(entrypoint, args)
+    assert retry.exit_code == 0, retry.output
+    assert (hub / "projects.yaml").read_bytes() == saved
+    assert yaml.safe_load(saved)["projects"][0]["name"] == project.name
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert "--playbook" not in calls[0]
+    assert calls[0][-6:] == [
+        "scripts/onboard-portfolio.py",
+        "--hub",
+        str(hub),
+        "--port",
+        "8788",
+        "--local-checkouts",
+    ]
+
+    # A different revision still fails before any Hub commands can run.
+    git(
+        source,
+        "-c",
+        "user.name=Factory tests",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "Unreviewed Hub",
+    )
+    unknown = CliRunner().invoke(entrypoint, args)
+    assert unknown.exit_code != 0
+    assert "Hub version differs" in unknown.output
+    assert len(log.read_text().splitlines()) == 2
+
+    # A recognized older pin suggests explicit onboarding without running the Hub.
+    installed = git(source, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(factory_app, "UPGRADE_FROM", {installed})
+    outdated = CliRunner().invoke(entrypoint, args)
+    assert outdated.exit_code != 0 and "--upgrade-hub" in outdated.output
+    assert len(log.read_text().splitlines()) == 2
+
+
+@pytest.mark.parametrize("installed", ["older", "previous", "unknown", "diverged"])
+def test_onboard_upgrades_only_a_clean_previous_hub(tmp_path, monkeypatch, installed):
+    from click.testing import CliRunner
+
+    from cli import factory_app
+    from cli.startup import cli as entrypoint
+
+    # GIVEN a portfolio, its previous Hub and a local stand-in for the public remote.
+    hub = tmp_path / "Factory"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    (hub / "projects.yaml").write_text("projects: []\ntooling: []\n")
+    (hub / "factory.yaml").write_text("extends: hub\n")
+    remote = tmp_path / "remote"
+    remote.mkdir()
+    git(remote, "init", "-b", "main")
+    git(remote, "config", "user.name", "Factory test")
+    git(remote, "config", "user.email", "test@example.invalid")
+    (remote / ".gitignore").write_text(".local/\n")
+    (remote / "README.md").write_text("previous")
+    git(remote, "add", ".")
+    git(remote, "commit", "-m", "older")
+    older = git(remote, "rev-parse", "HEAD").stdout.strip()
+    git(remote, "commit", "--allow-empty", "-m", "unknown")
+    unknown = git(remote, "rev-parse", "HEAD").stdout.strip()
+    git(remote, "commit", "--allow-empty", "-m", "previous")
+    previous = git(remote, "rev-parse", "HEAD").stdout.strip()
+    root = Path.home() / ".local/share/startup/factory-app"
+    git(tmp_path, "clone", str(remote), str(root))
+    head = {"older": older, "unknown": unknown}.get(installed, previous)
+    git(root, "checkout", "--detach", head)
+    if installed == "diverged":
+        # Only the older pin is an ancestor of this target, not the installed pin.
+        git(remote, "checkout", "--detach", older)
+    git(
+        root,
+        "remote",
+        "set-url",
+        "origin",
+        f"git@github.com:{factory_app.REPOSITORY}.git",
+    )
+    git(
+        root,
+        "config",
+        f"url.{remote}.insteadOf",
+        f"https://github.com/{factory_app.REPOSITORY}.git",
+    )
+    (remote / "README.md").write_text("current")
+    (remote / "scripts").mkdir()
+    # Stop at the external app boundary before any Docker services are started.
+    (remote / "scripts/start-compose.py").write_text(
+        "from pathlib import Path\nPath('.local/started').touch()\nraise SystemExit(1)\n"
+    )
+    git(remote, "add", ".")
+    git(remote, "commit", "-m", "current")
+    current = git(remote, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(factory_app, "UPGRADE_FROM", {older, previous})
+    monkeypatch.setattr(factory_app, "REVISION", current)
+    for name, status in (("gh", 0), ("docker", 1)):
+        tool = tmp_path / name
+        tool.write_text(f"#!/bin/sh\nexit {status}\n")
+        tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    data = root / ".local/compose"
+    data.mkdir(parents=True)
+    (data / "owner-data").write_text("saved")
+    binding = root / ".local/onboard-hub.json"
+    binding.write_text(json.dumps(str(hub.resolve())))
+    args = ["factory", "onboard", "--project-dir", str(hub)]
+    runner = CliRunner()
+
+    # WHEN a clean but unrecognized ancestor is present THEN even opt-in stops.
+    if installed == "unknown":
+        result = runner.invoke(entrypoint, [*args, "--upgrade-hub"])
+        assert result.exit_code != 0 and "Existing files preserved" in result.output
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+        assert not (root / ".local/started").exists()
+        return
+
+    # WHEN an existing owner runs normal onboarding THEN the upgrade is opt-in.
+    result = runner.invoke(entrypoint, args)
+    assert result.exit_code != 0 and "--upgrade-hub" in result.output
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+    args.append("--upgrade-hub")
+    binding.write_text(json.dumps(str(tmp_path / "other")))
+    assert "different portfolio" in runner.invoke(entrypoint, args).output
+    binding.write_text(json.dumps(str(hub.resolve())))
+    for name in ("README.md", "untracked.txt"):
+        file = root / name
+        file.write_text("owner edits")
+        result = runner.invoke(entrypoint, args)
+        assert result.exit_code != 0 and "local changes" in result.output
+        assert file.read_text() == "owner edits"
+        if name == "README.md":
+            file.write_text("previous")
+        else:
+            file.unlink()
+    assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+
+    # WHEN explicitly upgraded THEN only a descendant may run, preserving owner data.
+    result = runner.invoke(entrypoint, args)
+    assert "Local Factory setup failed" in result.output
+    assert git(root, "cat-file", "-t", current).stdout.strip() == "commit"
+    if installed == "diverged":
+        assert not (root / ".local/started").exists()
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == head
+    else:
+        assert (root / ".local/started").exists()
+        assert git(root, "rev-parse", "HEAD").stdout.strip() == current
+    assert (data / "owner-data").read_text() == "saved"
+    assert json.loads(binding.read_text()) == str(hub.resolve())
+
+
+def test_recreate_after_deleting_portfolio(workspace):
+    source, destination = workspace
+    assert initialize(workspace).returncode == 0
+    destination.rename(source.parent / "archived")
+    result = initialize(workspace)
+    assert result.returncode == 0, result.stderr
+    assert (destination / "projects.yaml").is_file()
+
+
+def test_agent_onboarding_requires_budget_before_setup(tmp_path):
+    result = cli(
+        tmp_path,
+        "factory",
+        "onboard",
+        "--yes",
+        "--project-dir",
+        str(tmp_path / "new"),
+        "--base-domain",
+        "hello.example.com",
+    )
+    assert result.returncode != 0 and "--max-monthly-cost" in result.stderr
+    assert not (tmp_path / "new").exists()
+
+
+def test_second_portfolio_keeps_primary_and_guides_first_app(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from cli import bootstrap_command, factory_app
+    from cli.startup import cli as entrypoint
+
+    primary = Path.home() / ".local/share/startup/factory-app"
+    (primary / ".local").mkdir(parents=True)
+    marker = primary / ".local/onboard-hub.json"
+    marker.write_text(json.dumps(str(tmp_path / "primary")))
+    hub = tmp_path / "second"
+    hub.mkdir()
+    (hub / ".startup-factory.yml").write_text("schema: 1\n")
+    (hub / ".copier-answers.yml").write_text(
+        "_src_path: https://github.com/Deploy-your-Startup/startup-factory-template.git\n"
+    )
+    (hub / "projects.yaml").write_text("projects: []\n")
+    key = hashlib.sha256(str(hub.resolve()).encode()).hexdigest()
+    root = primary.parent / "instances" / key
+    (root / "scripts").mkdir(parents=True)
+    git(root, "init", "-b", "main")
+    git(
+        root,
+        "remote",
+        "add",
+        "origin",
+        f"https://github.com/{factory_app.REPOSITORY}.git",
+    )
+    (root / "scripts/start-compose.py").write_text(
+        "import sys,pathlib\n"
+        "if not pathlib.Path('.local/network-subnet').exists():\n"
+        "    sys.exit('all predefined address pools have been fully subnetted')\n"
+        "import os,pathlib\npathlib.Path('.local/project').write_text(os.environ['COMPOSE_PROJECT_NAME'])\n"
+    )
+    git(root, "add", ".")
+    git(
+        root,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-m",
+        "fixture",
+    )
+    monkeypatch.setattr(
+        factory_app, "REVISION", git(root, "rev-parse", "HEAD").stdout.strip()
+    )
+    for name, cmd in {
+        "docker": "exit 1",
+        "gh": "echo owner",
+        "uv": 'echo "$@" > .local/import',
+    }.items():
+        tool = tmp_path / name
+        tool.write_text("#!/bin/sh\n" + cmd + "\n")
+        tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    monkeypatch.delenv("FACTORY_GITHUB_TOKEN", raising=False)
+    opened = []
+    monkeypatch.setattr(factory_app.webbrowser, "open", opened.append)
+    plans = []
+
+    def capture(options):
+        plans.append(options)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(bootstrap_command, "run_bootstrap", capture)
+    runner = CliRunner()
+    args = ["factory", "onboard", "--project-dir", str(hub)]
+    for extra, answers in [
+        ([], "app.example.com\n"),
+        (["--yes", "--base-domain", "app.example.com", "--max-monthly-cost", "25"], ""),
+    ]:
+        result = runner.invoke(entrypoint, args + extra, input=answers)
+        assert result.exit_code == 0, (result.output, result.exception)
+    assert [plan.assume_yes for plan in plans] == [False, True]
+    assert all(
+        plan.domain_owned
+        and plan.cheapest_available
+        and plan.factory_defaults
+        and plan.project_name == "app"
+        and plan.provider == "hetzner"
+        for plan in plans
+    )
+    assert plans[1].max_monthly_cost == "25"
+    port = (root / ".local/ui-port").read_text()
+    assert int(port) > 8787 and opened == [f"http://127.0.0.1:{port}/?setup=model"] * 2
+    assert f"--port {port} --local-checkouts" in (root / ".local/import").read_text()
+    assert (root / ".local/project").read_text() == "startup-factory-" + key[:16]
+    config = (root / ".local/onboard-compose.yaml").read_text()
+    assert "subnet: 10." in config and "/27" in config
+    assert factory_app.WINDMILL_DIST in config and "@sha256:" in config
+    assert f"127.0.0.1:{port}:{port}" in config and "read_only: true" in config
+    assert json.loads(marker.read_text()) == str(tmp_path / "primary")
+    assert not (primary / ".local/project").exists()
+    (hub / "projects.yaml").write_text(
+        "projects: [{name: app, repo: 'https://github.com/owner/app.git'}]\n"
+    )
+    assert runner.invoke(entrypoint, args).exit_code == 0
+    assert len(plans) == 2

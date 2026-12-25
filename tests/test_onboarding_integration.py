@@ -10,6 +10,7 @@ import pytest
 from cli.template_commands import (
     DEFAULT_TEMPLATE_VERSION,
     PITCH_TEMPLATE_VERSION,
+    VUE_COMPACT_TEMPLATE_VERSION,
     VUE_NESTJS_TEMPLATE_VERSION,
     VUE_TEMPLATE_VERSION,
 )
@@ -262,6 +263,12 @@ def test_interactive_stack_and_target_choices_precede_credentials(tmp_path):
             "4",
             "1\nexample.com\n\nn\n",
             f"Vue + NestJS {VUE_NESTJS_TEMPLATE_VERSION}",
+            "Bring your own server",
+        ),
+        (
+            "5",
+            "1\nexample.com\n\nn\n",
+            f"Vue + Django Compact {VUE_COMPACT_TEMPLATE_VERSION}",
             "Bring your own server",
         ),
     ]

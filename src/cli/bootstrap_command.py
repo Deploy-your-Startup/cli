@@ -20,6 +20,7 @@ from cli import wizard_output as ui
 from cli.template_commands import (
     DEFAULT_TEMPLATE,
     PITCH_TEMPLATE,
+    VUE_COMPACT_TEMPLATE,
     VUE_NESTJS_TEMPLATE,
     VUE_TEMPLATE,
     default_template_version,
@@ -75,6 +76,7 @@ class BootstrapOptions:
     cloudflare_token: str | None
     cloudflare_account_id: str | None
     assume_yes: bool
+    factory_defaults: bool = False
 
     def require(self, value, option: str):
         """In --yes mode a missing answer is an error, not a prompt."""
@@ -198,6 +200,13 @@ def _ask_stack(options: BootstrapOptions, cluster_config: dict | None) -> None:
                     VUE_NESTJS_TEMPLATE,
                 )
             )
+            stacks.append(
+                (
+                    "Vue + Django Compact — one application image and Postgres",
+                    "fullstack",
+                    VUE_COMPACT_TEMPLATE,
+                )
+            )
             choice = ui.numbered_choice(
                 "Which stack would you like to start with?",
                 [stack[0] for stack in stacks],
@@ -305,6 +314,7 @@ def _ask_optional_settings(options: BootstrapOptions) -> None:
     if (
         options.kind != "fullstack"
         or options.assume_yes
+        or options.factory_defaults
         or options.additional_domains
         or not ui.confirm("Configure extra domains?", default=False)
     ):
@@ -343,6 +353,8 @@ def _template_name(template_source: str) -> str:
         return "Django/FastAPI"
     if template_source == VUE_TEMPLATE:
         return "Vue + Django/FastAPI"
+    if template_source == VUE_COMPACT_TEMPLATE:
+        return "Vue + Django Compact"
     if template_source == VUE_NESTJS_TEMPLATE:
         return "Vue + NestJS"
     return template_source.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
@@ -432,6 +444,7 @@ def _wizard_context(
         max_monthly_cost=max_cost,
         cheapest_available=options.cheapest_available,
         non_interactive=options.assume_yes,
+        factory_defaults=options.factory_defaults,
         domain_owned=options.domain_owned,
         domain_contact=options.domain_contact,
         confirm_domain_order=options.confirm_domain_order,

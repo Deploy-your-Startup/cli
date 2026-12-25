@@ -15,15 +15,19 @@ from copier.main import Worker
 
 DEFAULT_TEMPLATE = "https://github.com/Deploy-your-Startup/django-backend-template.git"
 VUE_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-django-template.git"
-VUE_TEMPLATE_VERSION = "a32d247ab5e38681dbef6a0bb89690e5c66b3a22"
+VUE_TEMPLATE_VERSION = "ef3a42b1ee48cb8c84bcf8501e9d5f5f6c98bdde"
+VUE_COMPACT_TEMPLATE = (
+    "https://github.com/Deploy-your-Startup/vue-django-compact-template.git"
+)
+VUE_COMPACT_TEMPLATE_VERSION = "a88caaa1a053362cc87cf88d7d451b0b881ac384"
 VUE_NESTJS_TEMPLATE = "https://github.com/Deploy-your-Startup/vue-nestjs-template.git"
-VUE_NESTJS_TEMPLATE_VERSION = "a6d06d2c8b64a7fb91efec8f28af2797ced3184f"
+VUE_NESTJS_TEMPLATE_VERSION = "4c62b9cc4dfdad550e8d4ef6b09a09c9da1eb4cc"
 PITCH_TEMPLATE = "https://github.com/Deploy-your-Startup/pitch-template.git"
 # The tested immutable DEFAULT_TEMPLATE revision this CLI bootstraps. This
 # is the only place the default template version is pinned; installers and
 # docs call `startup bootstrap` without --template-version.
-DEFAULT_TEMPLATE_VERSION = "2ed57b3da570f35cc07601442901aeefd3efb69a"
-PITCH_TEMPLATE_VERSION = "2a1af2f73fec71e940cfe26e6ab5bc435f021649"
+DEFAULT_TEMPLATE_VERSION = "bace779f7d8cb4921b6937fa46d83f194da9bc2e"
+PITCH_TEMPLATE_VERSION = "c7f6bd7b05ad982315d21fa99d0475eee17bfeb0"
 
 ANSWERS_FILE = ".copier-answers.yml"
 PUBLIC_FIELDS = {
@@ -162,6 +166,8 @@ def default_template_version(source: str) -> str:
         return DEFAULT_TEMPLATE_VERSION
     if source == VUE_TEMPLATE:
         return VUE_TEMPLATE_VERSION
+    if source == VUE_COMPACT_TEMPLATE:
+        return VUE_COMPACT_TEMPLATE_VERSION
     if source == VUE_NESTJS_TEMPLATE:
         return VUE_NESTJS_TEMPLATE_VERSION
     if source == PITCH_TEMPLATE:
@@ -335,6 +341,9 @@ def update_project(
     from cli.template_deployment_contract import require_template_deployment
 
     require_template_deployment(project, answers["_src_path"], version)
+    from cli.factory_upgrade import check_import
+
+    check_import(project, dry_run=dry_run)
     from cli.template_deploy_pin import keep_pinned_references, pinned_deployment_data
 
     # The shared deployment moves with `startup update`, not with its answers.
@@ -356,8 +365,12 @@ def update_project(
                 check=True,
             )
             git(target, "remote", "remove", "origin")
+        from cli.template_interface import CURRENT, LEGACY, protected_interface
+
+        protected = protected_interface(target, answers["_src_path"], version)
         run_update(
             target,
+            exclude=protected,
             vcs_ref=version,
             data=data,
             defaults=True,
@@ -366,11 +379,21 @@ def update_project(
             skip_tasks=True,
             skip_if_exists=PROTECTED,
         )
+        if protected and (target / LEGACY).is_file():
+            (target / LEGACY).rename(target / CURRENT)
+            click.echo(f"Renamed {LEGACY} to {CURRENT}, preserving project commands.")
         if "deploy_repository" in pinned:
             for name in keep_pinned_references(target, data["deploy_repository"]):
                 click.echo(f"Kept this project's shared deployment pin in {name}.")
         conflicts = git(target, "diff", "--name-only", "--diff-filter=U")
-        patch = git(target, "diff", "--", ".", ":(exclude)deployment/group_vars/**")
+        patch = git(
+            target,
+            "diff",
+            "--",
+            ".",
+            ":(exclude)deployment/group_vars/**",
+            ":(exclude)sprowi/**",
+        )
         if patch:
             click.echo(patch)
         new_files = git(target, "ls-files", "--others", "--exclude-standard")

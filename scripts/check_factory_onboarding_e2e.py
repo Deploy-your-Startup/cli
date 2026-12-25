@@ -37,6 +37,7 @@ def main():
         gh.write_text(
             '#!/bin/sh\ncase "$*" in\n'
             "  *--version*) echo 'gh identity boundary' ;;\n"
+            "  *api*repos/Deploy-your-Startup/startup-factory*) echo 'HTTP 404' >&2; exit 1 ;;\n"
             "  *api*user*@tsv*) printf '42\\texample-owner\\n' ;;\n"
             "  *api*user*) echo example-owner ;;\n"
             "  repo\\ view*) exit 1 ;;\n"
@@ -49,6 +50,10 @@ def main():
             "  *) echo 'Unexpected GitHub mutation' >&2; exit 99 ;;\nesac\n"
         )
         gh.chmod(0o755)
+        # This scenario exercises a fresh Mac with no pilot installation.
+        docker = binaries / "docker"
+        docker.write_text("#!/bin/sh\nexit 1\n")
+        docker.chmod(0o755)
         # Nested Factory setup scripts must use this candidate, too.
         startup = binaries / "startup"
         startup.write_text(
@@ -127,6 +132,14 @@ def main():
         assert str(factory / "projects/startups/example-app") in text
         registry = yaml.safe_load((factory / "projects.yaml").read_text())
         assert registry["projects"] == []
+        # New workspaces leave the process and its checks to each startup.
+        assert not (factory / "factory.yaml").exists()
+        assert (factory / "scripts/factory-interface.py").is_file()
+        assert (
+            "docs/testing-policy.md#coding-agent-behavior"
+            in (factory / "AGENTS.md").read_text()
+        )
+        assert "Promptfoo" in (factory / "docs/testing-policy.md").read_text()
         for entry in registry["tooling"]:
             assert (factory / "projects/tooling" / entry["name"] / ".git").is_dir()
         answers = yaml.safe_load((factory / ".copier-answers.yml").read_text())
@@ -143,7 +156,7 @@ def main():
         assert answers["_src_path"] == FACTORY_TEMPLATE
         assert (home / ".agents/skills/deploy-your-startup/SKILL.md").is_file()
         assert not (factory / "projects/startups/example-app").exists()
-        assert "Sprowi (agent loop, beta) is not set up" in text
+        assert "Done! Projects are in" in text
 
         # The Factory is its own repository, backed up with its first commit.
         def history(path):

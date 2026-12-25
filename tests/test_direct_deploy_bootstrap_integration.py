@@ -189,18 +189,58 @@ def test_an_older_template_still_needs_the_owner_copy(environment):
     [
         ("DEFAULT_TEMPLATE", "DEFAULT_TEMPLATE_VERSION"),
         ("VUE_TEMPLATE", "VUE_TEMPLATE_VERSION"),
+        ("VUE_COMPACT_TEMPLATE", "VUE_COMPACT_TEMPLATE_VERSION"),
         ("VUE_NESTJS_TEMPLATE", "VUE_NESTJS_TEMPLATE_VERSION"),
         ("PITCH_TEMPLATE", "PITCH_TEMPLATE_VERSION"),
     ],
 )
-def test_every_pinned_template_bootstraps_without_an_owner_copy(template, version):
-    # GIVEN a template release this CLI offers by default, as published on GitHub.
+def test_every_pinned_template_bootstraps_with_station_contracts(
+    template, version, tmp_path
+):
+    # GIVEN a published template pinned by the CLI.
+    from copier import run_copy
+
     from cli import template_commands
 
-    # WHEN its Copier questions are read, THEN it asks for deploy_repository.
-    assert template_commands.template_uses_deploy(
-        getattr(template_commands, template), getattr(template_commands, version)
+    source = getattr(template_commands, template)
+    revision = template_commands.default_template_version(source)
+    assert revision == getattr(template_commands, version)
+    assert template_commands.template_uses_deploy(source, revision)
+    # WHEN creating a startup with the defaults.
+    project = tmp_path / "application"
+    run_copy(
+        source,
+        project,
+        vcs_ref=revision,
+        defaults=True,
+        skip_tasks=True,
+        quiet=True,
+        data={
+            "project_name": "contract-check",
+            "base_domain": "example.com",
+            "github_username": "example",
+        },
     )
+    # THEN the Hub can resolve every assigned check from the startup interface.
+    contracts = [
+        project / name for name in ("factory-interface.yaml", "startup-interface.yaml")
+    ]
+    (contract,) = [path for path in contracts if path.is_file()]
+    interface = yaml.safe_load(contract.read_text())
+    if template != "PITCH_TEMPLATE":
+        assert "Never guess CPU or memory limits" in (project / "AGENTS.md").read_text()
+    factory = yaml.safe_load((project / "factory.yaml").read_text())
+    assert interface["version"] == factory["version"] == 1
+    assert "extends" not in factory
+    feature = factory["workflows"]["feature"]
+    assert feature["start"] in feature["stations"]
+    assert feature["stations"]["publish"]["kind"] == "agent"
+    assert feature["stations"]["approval"]["kind"] == "human"
+    assert feature["publish"]["draft"] is True
+    verify = factory["workflows"]["feature"]["stations"]["verify"]
+    assert verify["checks"]
+    for action in verify.get("setup", []) + verify["checks"]:
+        assert interface["actions"][action]["argv"]
 
 
 @pytest.mark.parametrize(
@@ -208,6 +248,7 @@ def test_every_pinned_template_bootstraps_without_an_owner_copy(template, versio
     [
         ("DEFAULT_TEMPLATE", "DEFAULT_TEMPLATE_VERSION"),
         ("VUE_TEMPLATE", "VUE_TEMPLATE_VERSION"),
+        ("VUE_COMPACT_TEMPLATE", "VUE_COMPACT_TEMPLATE_VERSION"),
         ("VUE_NESTJS_TEMPLATE", "VUE_NESTJS_TEMPLATE_VERSION"),
     ],
 )
@@ -257,6 +298,10 @@ def test_every_pinned_server_template_grants_the_shared_build_its_permissions(
         for job in caller["jobs"].values()
         if job.get("with", {}).get("operation") == "build"
     )
+    if template == "VUE_COMPACT_TEMPLATE":
+        assert (project / "frontend" / "package.json").is_file()
+        assert build["with"]["additional_build_context"] == "frontend=./frontend"
+        assert not (workflows / "build-and-deploy-frontend.yml").exists()
     assert build["uses"] == "./.github/workflows/startup.yml"
     assert build["permissions"]["id-token"] == "write"
     assert build["permissions"]["packages"] == "write"

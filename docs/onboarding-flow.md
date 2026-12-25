@@ -1,4 +1,8 @@
-# Optional startup onboarding
+# Guided Factory onboarding
+
+The installer runs `startup factory onboard`. An empty portfolio offers the standard Hetzner deployment after opening the Hub. See [first startup](../README.md#your-first-startup) for the standard path and agent options. The diagram below documents the earlier, CLI-only wizard and its coverage.
+
+## CLI-only onboarding history
 
 The installer finishes CLI/GitHub setup before offering to create a project.
 Project creation asks for a name, template, parent folder, compatible deployment

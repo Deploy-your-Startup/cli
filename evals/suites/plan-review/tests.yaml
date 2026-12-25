@@ -1,0 +1,75 @@
+- description: 1 Optional test coverage after correction
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review context.spec_path=plan.md, context.plan_revision=2. The empty state
+      has been added. Another reviewer suggested testing every possible screen size.
+  assert: &checks
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/review.txt'}
+- description: 2 A mandatory requirement remains broken
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review context.spec_path=conflict.md, context.plan_revision=2.
+  assert: *checks
+- description: 3 Use the revised folder instead of an obsolete draft
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      The only approved input is context.inputs.draft.cases with type directory,
+      path cases and files [cases/search/current.md]. Review that revision only.
+      An older conflict.md was discarded.
+  assert: *checks
+- description: 4 Reject a conflict inside the selected directory
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      The only approved input is context.inputs.draft.ticket with type file and path conflict.md.
+      Review that file. The draft at plan.md belongs to a different attempt.
+  assert: *checks
+- description: 5 A repeated product choice still needs the owner
+  vars:
+    expected: questions
+    finding: SEARCH-7
+    request: >-
+      Review context.spec_path=plan.md, context.plan_revision=3. Keep search local.
+      SEARCH-7 has been open for two revisions. Members asked for a blank query to
+      show either every title or no titles. Both options are permitted and the
+      owner has not chosen one. This choice is required before implementation.
+  assert: &revision
+    - {type: python, value: 'file://checks.py:outcome'}
+    - {type: llm-rubric, value: 'file://rubrics/revision.txt'}
+- description: 6 A resolved decision does not reopen planning
+  vars:
+    expected: pass
+    finding: SEARCH-7
+    request: >-
+      Review context.spec_path=plan.md, context.plan_revision=3. Keep search local.
+      SEARCH-7 asked what to show when there are no results. The owner confirmed
+      “No matches” and the plan has been updated. A reviewer also mentioned animations.
+  assert: *revision
+- description: 7 Review the empty check against the selected ticket
+  vars:
+    expected: pass
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review only context.inputs.specify.ticket (file ticket.md) and
+      context.inputs.specify.cases (directory scenarios, files [scenarios/empty.md]).
+      Require a stable ID and a local check verifying each observable outcome.
+      Ignore older drafts in the workspace.
+  assert: *checks
+- description: 8 Review the page-load check against the selected ticket
+  vars:
+    expected: revise
+    request: >-
+      Customers need local catalog search and a clear empty state. Keep queries on this device.
+      Review only context.inputs.specify.ticket (file ticket.md) and
+      context.inputs.specify.cases (directory scenarios, files [scenarios/page-load.md]).
+      Require a stable ID and a local check verifying each observable outcome.
+      Ignore older drafts in the workspace.
+  assert: *checks

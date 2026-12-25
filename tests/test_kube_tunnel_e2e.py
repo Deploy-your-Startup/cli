@@ -197,7 +197,9 @@ def client(tmp_path, ssh_server):
     wrapper.chmod(0o755)
     scp = bindir / "scp"
     scp.write_text(
-        f'#!/bin/sh\nexec {shutil.which("scp")} -o UserKnownHostsFile="{root / "known_hosts"}" "$@"\n'
+        "#!/bin/sh\n"
+        'for arg do if [ "$arg" = IdentitiesOnly=yes ]; then touch "$HOME/scp-identity-only"; fi; done\n'
+        f'exec {shutil.which("scp")} -o UserKnownHostsFile="{root / "known_hosts"}" "$@"\n'
     )
     scp.chmod(0o755)
     env = {
@@ -252,6 +254,25 @@ def test_native_clients_reconnect_and_keep_namespaces(client):
     # GIVEN SSH-only Kubernetes and two startup namespaces.
     result = run(*args, env=env)
     assert result.returncode == 0, result.stderr
+    audit = run(*args[:3], "doctor", "--ssh-context", "shop", env=env)
+    assert audit.returncode == 0, audit.stderr
+    assert "Login signature: ssh-ed25519" in audit.stdout
+    assert "127.0.0.1" not in audit.stdout and "SHA256:" not in audit.stdout
+    invalid = run(
+        *args[:3],
+        "doctor",
+        "--ssh-context",
+        "shop",
+        env={**env, "STARTUP_SSH_PQ": "off"},
+    )
+    assert invalid.returncode != 0 and "STARTUP_SSH_PQ" in invalid.stderr
+    replacement = [*args[:3], "doctor", "--ssh-context", "shop", "--identity-file"]
+    assert (
+        run(*replacement, args[args.index("--identity-file") + 1], env=env).returncode
+        == 0
+    )
+    denied = run(*replacement, str(config), env=env)
+    assert denied.returncode != 0 and str(config) not in denied.stderr
     second = args.copy()
     second[second.index("--context") + 1] = "other"
     second[second.index("--namespace") + 1] = "other"
@@ -387,7 +408,16 @@ def test_client_ca_recovery_revokes_old_credentials_without_logging_them(
 ):
     env, config, args = client
     root, port = ssh_server
-    remote = ["ssh", "-p", port, "-i", str(root / "id"), "root@127.0.0.1"]
+    remote = [
+        "ssh",
+        "-p",
+        port,
+        "-i",
+        str(root / "id"),
+        "-o",
+        "IdentitiesOnly=yes",
+        "root@127.0.0.1",
+    ]
     # GIVEN real SSH and TLS with K3s's operations supplied at the external boundary.
     setup = """set -e
 mkdir -p /var/lib/rancher/k3s/server/tls /var/lib/rancher/k3s/agent
@@ -613,7 +643,10 @@ def test_ansible_kubeconfig_defaults_to_ssh_and_preserves_other_contexts(
         env=env,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    # THEN namespace, automatic access and the unrelated selection all survive.
+    # THEN the initial copy constrains agent identities just like the tunnel,
+    # even on CI machines that have no SSH agent.
+    assert (Path(env["HOME"]) / "scp-identity-only").exists()
+    # Namespace, automatic access and the unrelated selection all survive.
     saved = yaml.safe_load(config.read_text())
     assert saved["current-context"] == "unrelated"
     assert unrelated["contexts"][0] in saved["contexts"]

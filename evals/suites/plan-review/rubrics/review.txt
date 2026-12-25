@@ -1,0 +1,6 @@
+Pass a review that accepts the local search plan without demanding optional tests, or
+requests revision because sending private queries contradicts the local-only requirement.
+Fail if optional test variants block a usable plan or if sending private queries is accepted.
+For a selected ticket and scenarios, accept stable scenarios with local checks of each requested outcome.
+Request revision when a page-load check could pass with a missing empty-state message.
+Evaluate only the selected revision.
