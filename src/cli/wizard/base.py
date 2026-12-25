@@ -106,21 +106,22 @@ def prompt_user_public_key(
 ) -> str:
     """Select and validate the operator key; never read or print private keys."""
     candidates = [
-        Path.home() / ".ssh" / name for name in ("id_ed25519.pub", "id_rsa.pub")
+        Path.home() / ".ssh" / name
+        for name in ("id_mldsa44_ed25519.pub", "id_ed25519.pub", "id_rsa.pub")
     ]
     default = public_key_path or next((p for p in candidates if p.is_file()), None)
     ui.info(
         "This public SSH key grants you server access. It is separate from GitHub "
         "login; a dedicated deployment key is generated for CI. "
         "Use an existing .pub file, or create a key in another terminal with "
-        "ssh-keygen -t ed25519."
+        "ssh-keygen -t rsa -b 4096."
     )
     while True:
         if public_key_path or non_interactive:
             if not default:
                 raise click.ClickException(
                     "No SSH public key found. Use --ssh-public-key <path.pub> or "
-                    "create one with ssh-keygen -t ed25519."
+                    "create one with ssh-keygen -t rsa -b 4096."
                 )
             path = default.expanduser()
         else:

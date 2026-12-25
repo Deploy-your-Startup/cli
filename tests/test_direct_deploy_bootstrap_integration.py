@@ -231,7 +231,12 @@ def test_every_pinned_template_bootstraps_with_station_contracts(
         assert "Never guess CPU or memory limits" in (project / "AGENTS.md").read_text()
     factory = yaml.safe_load((project / "factory.yaml").read_text())
     assert interface["version"] == factory["version"] == 1
-    assert factory["extends"] == "hub"
+    assert "extends" not in factory
+    feature = factory["workflows"]["feature"]
+    assert feature["start"] in feature["stations"]
+    assert feature["stations"]["publish"]["kind"] == "agent"
+    assert feature["stations"]["approval"]["kind"] == "human"
+    assert feature["publish"]["draft"] is True
     verify = factory["workflows"]["feature"]["stations"]["verify"]
     assert verify["checks"]
     for action in verify.get("setup", []) + verify["checks"]:

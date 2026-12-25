@@ -102,9 +102,25 @@ do not apply to `URLSession`; a successful native request does not establish
 WKWebView compatibility. See
 [WebKit's App-Bound Domains documentation](https://webkit.org/blog/10882/app-bound-domains/).
 
+## Private Factory installation
+
+Run `mise run test tests/test_factory_remote_integration.py` for target validation,
+host key rejection, dry run, cancellation, namespace conflicts and repeat
+installation over real SSH. On a dedicated, authorized private VM verify an
+empty install, authenticated state, repeated install, status and browser access
+using [the pilot instructions](remote-factory.md). Use synthetic data only.
+
 ## Local Factory skills and actions
 
 Run `STARTUP_TEST_FACTORY_ENGINE=1 mise run test tests/test_factory_harness_integration.py`
 to include the real pinned engine on a fresh machine. Git and uv need network
 access on the first run. The suite checks the single executable, station access,
 committed reads, denied paths, modified packages and process exit status.
+
+### SSH access coverage
+
+`test_kube_tunnel_e2e.py` exercises a fresh diagnostic and a rejected policy
+alongside real SSH and native Kubernetes reconnects. BYOS enrollment and denied
+access run in `test_byos_finalize_integration.py`. The real bootstrap fixture
+in `test_kpis_bootstrap_integration.py` checks the generated CI key. Provider
+acceptance of hybrid signatures requires separate verification.

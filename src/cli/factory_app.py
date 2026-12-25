@@ -23,7 +23,7 @@ from cli.factory_preview import start_preview
 
 REPOSITORY = "Deploy-your-Startup/startup-factory-hub"
 LEGACY_REPOSITORY = "Deploy-your-Startup/startup-factory"
-REVISION = "37486836bd69213470aef343556c84008e939106"
+REVISION = "ea7b063c2b801c1fbc572da849a1d629e184cce8"
 # Multi-arch OSS binary built from the Hub's pinned Windmill source.
 WINDMILL_DIST = (
     "ghcr.io/deploy-your-startup/windmill-oss:1.910.0-cd733c1b1cb0ecd87cebf1f3085acd250817f96d"
@@ -32,6 +32,31 @@ WINDMILL_DIST = (
 # Only Hub revisions pinned by these CLI releases can be upgraded in place.
 UPGRADE_FROM = frozenset(
     {
+        "4407192ba9c644359eecb763cb7d04a2cbaa3d07",  # Hub v2026.12.23.1
+        "f7c7bffbf8861803b17d1d9ca7eb987072c2b222",  # Hub v2026.12.22.8
+        "6e4b61c21a4a4f12699d00a880b93e05619bafc4",  # Hub v2026.12.22.7
+        "fc11943a97245eb3275e5a6ca0ad4f4455639e20",  # Hub v2026.12.22.6
+        "8c63cc5c056bd70c70634cc7cf4e5ae790418218",  # Hub v2026.12.22.5
+        "8de836a7bdc479bfce7f702264c3c3e284b1b104",  # Hub v2026.12.22.4
+        "6bf4d7df9957698abb9ac387fa86d8b8268f7d7f",  # Hub v2026.12.22.3
+        "5d9f0a447a20fea2879cabd1fe9fe2b25e3fc61d",  # Hub v2026.12.22.2
+        "824adbfa3f57d514d7cf5145cfd9f40369a25a1e",  # Hub v2026.12.21.20
+        "02f7d7a0676d8dc151446f09ded020b1e951d49f",  # Hub v2026.12.21.18
+        "60785be2a4413717e9327c8054a13f3110d4ca6e",  # Hub v2026.12.21.17
+        "a5436479eb657aef788bbbd7cebfa7138925fe93",  # Hub v2026.12.21.14
+        "5e36fd0216db3e4069f4ee5587d375384c0e2f21",  # Hub v2026.12.21.13
+        "94417ffbb788288cb8b23c62662d0ed145e8d022",  # Hub v2026.12.21.12
+        "603528ca8cde22d90bf2eb149094537654157571",  # Hub v2026.12.21.10
+        "f89fb7b9fb2537bb61ae8fba3cf241e1a813ec3a",  # Hub v2026.12.21.9
+        "aae7d2de540559a7c0448e26bfe661d3d4eb4cc1",  # Hub v2026.12.21.8
+        "25c77305c94c4102e644d09973226a225d9cb94e",  # Hub v2026.12.21.7
+        "655f9bfd419b3f4e62e0b5d373f7159a240e0cd0",  # Hub v2026.12.21.6
+        "efe85cbc96290f0a7cfff778e4e32b1dad4f5451",  # Hub v2026.12.21.5
+        "c9f34c484f3531114c1577410826f08b6318caf9",  # Hub v2026.12.21.4
+        "d19ede1001612f92b9ae6bdf689bf1d40ea724f2",  # Hub v2026.12.21.3
+        "9d82485121737fc67febcbdd66ac12d82a6b5264",  # Hub v2026.12.21.2
+        "27207493321daa09b4a7021dc13b1873488b91f3",  # Hub v2026.12.21.1
+        "37486836bd69213470aef343556c84008e939106",  # Hub v2026.12.18.9
         "eb6442b3a32769f9cd4618268e1a33f4a61b0f95",  # Hub v2026.12.18.8
         "020a8f8502582a59cb84808d2fbfb8139dc67999",  # Hub v2026.12.18.7
         "6ff6ad2bdf75ae17daf32130c7c4e2293ff31e6e",  # Hub v2026.12.18.6
@@ -341,7 +366,7 @@ def start_stack(root, hub, env, port, local):
     subprocess.run(command, cwd=root, env=env, check=True)
 
 
-def launch(hub: Path, *, upgrade: bool = False) -> str:
+def launch(hub: Path, *, upgrade: bool = False, artifacts: dict | None = None) -> str:
     try:
         root = checkout(hub=hub, upgrade=upgrade)
         (root / ".local").mkdir(mode=0o700, exist_ok=True)
@@ -352,6 +377,8 @@ def launch(hub: Path, *, upgrade: bool = False) -> str:
         start_stack(root, hub, env, port, local)
         start_preview(root, env)
         options = ("--port", str(port))
+        if artifacts:
+            options += ("--artifact-storage", json.dumps(artifacts))
         if local:
             options += ("--local-checkouts",)
             click.echo(

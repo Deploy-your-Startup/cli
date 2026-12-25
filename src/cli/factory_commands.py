@@ -12,17 +12,20 @@ from pathlib import Path
 import click
 import yaml
 
-from cli import factory_app, factory_harness
+from cli import factory_app, factory_artifacts, factory_harness
 from cli import wizard_output as ui
+from cli.factory_channels import channels
 from cli.factory_git import commit_factory, commit_registration, publish_to_github
 from cli.factory_prerequisites import ensure_factory_tools
 from cli.factory_progress import checkpoint, resume_plan, setup_workspace, show_status
+from cli.factory_runs import runs
 from cli.first_startup import FirstStartup
+from cli.remote_factory.commands import remote
 from cli.template_commands import ANSWERS_FILE, render_project
 from cli.workspace_state import WorkspaceState
 
 FACTORY_TEMPLATE = "https://github.com/Deploy-your-Startup/startup-factory-template.git"
-FACTORY_VERSION = "f378d3a1793b7320f9fc4336937ad8a9c1c0df04"
+FACTORY_VERSION = "6c4dcc499f14b60ca58f73f3b2a51c09e7103358"
 MARKER = ".startup-factory.yml"
 
 
@@ -315,6 +318,9 @@ def factory():
 
 factory.add_command(factory_harness.skills)
 factory.add_command(factory_harness.actions)
+factory.add_command(remote)
+factory.add_command(channels)
+factory.add_command(runs)
 
 
 @factory.command("init")
@@ -372,6 +378,11 @@ def status(project_dir: Path | None):
 
 
 @factory.command("onboard")
+@click.option(
+    "--artifact-storage",
+    type=click.Choice(["local", "github"]),
+    help="Keep planning files local or archive approved files in a private owner repository.",
+)
 @click.option("--project-dir", type=click.Path(file_okay=False, path_type=Path))
 @click.option("--template", "source", hidden=True)
 @click.option("--version", hidden=True)
@@ -430,7 +441,13 @@ def onboard(
     if upgrade_hub and plan.domain:
         raise click.UsageError("Upgrade the Hub separately before deploying.")
     root, url = prepare_onboarding(
-        project_dir, source, version, resume, upgrade_hub, plan
+        project_dir,
+        source,
+        version,
+        resume,
+        upgrade_hub,
+        plan,
+        options["artifact_storage"],
     )
     if not upgrade_hub:
         plan.start(ctx, root, url)
@@ -454,7 +471,19 @@ def ask_factory_folder(source: str) -> Path:
         ui.error(f"{problem} Choose another folder.")
 
 
-def prepare_onboarding(project_dir, source, version, resume, upgrade_hub, plan):
+def prepare_onboarding(
+    project_dir, source, version, resume, upgrade_hub, plan, storage=None
+):
+    def launch(folder):
+        selected = factory_artifacts.selection(
+            folder,
+            registry_document(folder)[1],
+            storage,
+            plan.owner,
+            not plan.unattended,
+        )
+        return factory_app.launch(folder, upgrade=upgrade_hub, artifacts=selected)
+
     if resume:
         project_dir, source, version, _state = resume_plan(
             project_dir, source, version, True
@@ -471,7 +500,7 @@ def prepare_onboarding(project_dir, source, version, resume, upgrade_hub, plan):
     ):
         registry_document(existing)
         if factory_app.available():
-            return existing, factory_app.launch(existing, upgrade=upgrade_hub)
+            return existing, launch(existing)
     if upgrade_hub:
         raise click.ClickException(
             "Select an existing Factory with an accessible Hub to upgrade."
@@ -488,7 +517,7 @@ def prepare_onboarding(project_dir, source, version, resume, upgrade_hub, plan):
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         raise click.ClickException(str(exc)) from exc
     if source == FACTORY_TEMPLATE and factory_app.available():
-        return destination, factory_app.launch(destination)
+        return destination, launch(destination)
     if plan.hub_only or plan.unattended:
         raise click.ClickException("Factory Hub unavailable. Check GitHub access.")
     return destination, None

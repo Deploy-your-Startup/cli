@@ -18,6 +18,7 @@ from cli.bootstrap import (
     _generate_ssh_keypair,
     template_replacements,
 )
+from cli.ssh_policy import kex_options
 from cli.sync_commands import _run_command
 from cli.template_commands import ANSWERS_FILE, render_project
 from cli.user_config_commands import offer_one_password
@@ -100,6 +101,7 @@ def install_byos_deploy_key(ctx: BootstrapContext, public_key: str) -> bool:
             "BatchMode=yes",
             "-o",
             "StrictHostKeyChecking=accept-new",
+            *kex_options(),
             "-o",
             "ConnectTimeout=10",
             f"{ctx.byos_ssh_user}@{ctx.byos_host}",
@@ -122,7 +124,7 @@ def byos_deploy_key_install_command(ctx: BootstrapContext, public_key: str) -> s
     )
     return (
         f"printf '%s\\n' {shlex.quote(public_key.strip())} "
-        f"| ssh {shlex.quote(user_host)} {shlex.quote(remote)}"
+        f"| {shlex.join(['ssh', *kex_options()])} {shlex.quote(user_host)} {shlex.quote(remote)}"
     )
 
 

@@ -254,6 +254,25 @@ def test_native_clients_reconnect_and_keep_namespaces(client):
     # GIVEN SSH-only Kubernetes and two startup namespaces.
     result = run(*args, env=env)
     assert result.returncode == 0, result.stderr
+    audit = run(*args[:3], "doctor", "--ssh-context", "shop", env=env)
+    assert audit.returncode == 0, audit.stderr
+    assert "Login signature: ssh-ed25519" in audit.stdout
+    assert "127.0.0.1" not in audit.stdout and "SHA256:" not in audit.stdout
+    invalid = run(
+        *args[:3],
+        "doctor",
+        "--ssh-context",
+        "shop",
+        env={**env, "STARTUP_SSH_PQ": "off"},
+    )
+    assert invalid.returncode != 0 and "STARTUP_SSH_PQ" in invalid.stderr
+    replacement = [*args[:3], "doctor", "--ssh-context", "shop", "--identity-file"]
+    assert (
+        run(*replacement, args[args.index("--identity-file") + 1], env=env).returncode
+        == 0
+    )
+    denied = run(*replacement, str(config), env=env)
+    assert denied.returncode != 0 and str(config) not in denied.stderr
     second = args.copy()
     second[second.index("--context") + 1] = "other"
     second[second.index("--namespace") + 1] = "other"

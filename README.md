@@ -106,7 +106,7 @@ can be supplied to both doctor and bootstrap with `--ssh-public-key ~/.ssh/work.
 This is your **server-access public key**, separate from GitHub authentication and
 the generated CI deploy key. Bootstrap validates it before creating resources for
 a new project. For BYOS, its private counterpart must be available through your
-normal SSH configuration or agent. Create a key with `ssh-keygen -t ed25519` if
+normal SSH configuration or agent. Create a key with `ssh-keygen -t rsa -b 4096` if
 needed; existing keys are never overwritten.
 
 Server templates include Postgres and HTTPS on k3s in your own accounts.
@@ -331,6 +331,10 @@ straight to its Git root and run `startup factory skills list`.
 | --- | --- | --- |
 | `startup factory onboard` | Set up or reopen the workspace and launch the Hub when available. | Choose a folder when prompted or pass `--project-dir`. |
 | `startup factory init` | Create just the workspace or resume setup with `--resume`. | Pass `--project-dir` to choose a folder. |
+| `startup factory remote up --dry-run` | Plan a [private Hub deployment](docs/remote-factory.md#deploy-a-prepared-private-project) with the shared role. | Project root |
+| `startup factory remote install --host factory-test --dry-run` | Check a [private k3s Hub pilot](docs/remote-factory.md) for synthetic data. | Anywhere |
+| `startup factory channels list` | [Connect and check a channel adapter](docs/factory-channels.md). | Local Hub host. |
+| `startup factory runs list` | Read the local Hub's orders, those waiting for you first. `runs show ID` adds stations and visits. Both take `--json`. | Portfolio root or local Hub host. |
 | `startup factory status` | Inspect saved setup progress and files. | Anywhere. Defaults to the latest saved workspace. |
 | `startup factory register projects/startups/my-app` | Add an existing Git checkout with a GitHub origin to the registry. | Run this example from the portfolio root. |
 | `startup factory skills list` | See required and optional packages, then use `activate` or `read` to inspect one. | Startup Git root. |
@@ -1120,7 +1124,10 @@ Keep private files outside that directory. The Hub can work with committed
 code without keeping your GitHub login. This mode does not publish pull requests
 automatically. To connect through GitHub instead, supply a repository-scoped
 `FACTORY_GITHUB_TOKEN` from your secret manager during the initial setup and
-registration. Existing connections keep their mode.
+registration. Select the startup repositories and grant **Contents** and
+**Pull requests** read and write access for automatic pull requests. Grant
+**Actions** read-only access to check CI runs. For an existing token, edit
+its permissions in GitHub. Existing connections keep their mode.
 
 For an agent, supply an owned domain, a directory and an approved monthly
 gross limit in the project currency. This example authorizes billed resources
@@ -1179,3 +1186,20 @@ startup factory register projects/startups/my-startup
 With a connected Hub this saves the registry entry and verifies the repository connection. Retry the same command after correcting an access or connection error. A repeat keeps the existing project and Factory IDs. Guided bootstrap uses the same registration after creating a repository.
 
 GitHub authorizes repository access per owner. The setup opens the fine-grained token form and accepts the token through a hidden terminal prompt. The application stores it as a Windmill secret. The model dialog offers Claude via Anthropic, OpenAI, OpenRouter, Ollama, custom compatible endpoints, and ChatGPT via Codex. You can keep an existing connection.
+
+## SSH security
+
+Run `startup doctor --ssh-context <context>` to verify a fresh managed SSH login. Review [key exchange, host trust and migration](docs/ssh-security.md) before upgrading older endpoints.
+
+### Planning file storage
+
+Run `startup factory onboard --project-dir . --hub-only` for the interactive
+storage choice. Use `--artifact-storage local` to keep drafts and approved
+files on the shared local volume. Use `--artifact-storage github` to create
+or verify the signed-in owner's private `factory-artifacts` repository and
+archive files there after approval. Keep the token scoped to the intended
+repositories. Select the artifact repository with Contents write access when
+authorizing the Factory token. An existing token with access is reused.
+The CLI checks repository identity and permissions again on resume. It will
+stop if the account, visibility or saved target changes. Installing or updating
+the CLI alone creates no artifact repository.
