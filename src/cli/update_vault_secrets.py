@@ -127,9 +127,9 @@ def update_fields_in_yaml(yaml_content, updates, vault_file):
 
         # Apply the updates
         modified = False
-        for field, value in updates.items():
-            if field in data:
-                data[field] = value
+        for name, value in updates.items():
+            if name in data:
+                data[name] = value
                 modified = True
 
         if not modified:
