@@ -21,14 +21,8 @@ import click
 from cli import ansible_commands as ansible
 from cli.cluster_commands import require_cluster_owner
 from cli.playbook_inputs import normalize_inventory_value
+from cli.ssh_policy import HYBRIDS as HYBRID_KEX
 
-# Hybrid post-quantum key exchanges in order of preference. A node offers the
-# ones its OpenSSH supports: Ubuntu 24.04 has sntrup761, 26.04 also ML-KEM.
-HYBRID_KEX = (
-    "mlkem768x25519-sha256",
-    "sntrup761x25519-sha512",
-    "sntrup761x25519-sha512@openssh.com",
-)
 # Login keys that combine ML-DSA with Ed25519, available since OpenSSH 10.6.
 HYBRID_TYPE = "ssh-mldsa44-ed25519"
 POLICY = "/etc/ssh/sshd_config.d/00-startup-ssh.conf"
