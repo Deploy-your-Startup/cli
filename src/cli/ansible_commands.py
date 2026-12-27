@@ -15,7 +15,7 @@ from pathlib import Path
 import click
 import yaml
 
-from . import kubeconfig_files, playbook_inputs, tailnet
+from . import galaxy_collections, kubeconfig_files, playbook_inputs, tailnet
 from .ansible_bin import ansible_bin
 from .kubeconfig_files import (
     configure_context as _configure_kubeconfig_context,  # used by tests
@@ -574,16 +574,8 @@ def install_collections(
     for requirements_file in files_to_install:
         if requirements_file.exists():
             click.echo(f"Installing Ansible collections from {requirements_file} ...")
-            _run_command(
-                _uv_run(
-                    working_dir,
-                    "ansible-galaxy",
-                    "collection",
-                    "install",
-                    "-r",
-                    str(requirements_file),
-                ),
-                cwd=working_dir,
+            galaxy_collections.install(
+                _uv_run(working_dir, "ansible-galaxy"), requirements_file, working_dir
             )
 
 
