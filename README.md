@@ -1064,7 +1064,9 @@ startup factory onboard
 
 Choose a workspace folder (default `~/Projects/startup-factory`). When another
 folder already uses that name, onboarding suggests the next free one, such as
-`~/Projects/startup-factory-2`, and asks again instead of stopping. Setup checks
+`~/Projects/startup-factory-2`, and asks again instead of stopping. For an empty
+folder, onboarding checks for a same-named private repository under the connected
+GitHub account and offers to reuse its history and startup registry. Setup checks
 required tools before creating Factory files, installs missing workspace tools
 using Homebrew when available, installs the declared
 mise runtimes and clones public tooling. Without Homebrew it prints the missing

@@ -100,6 +100,24 @@ def manual_publish_hint(root: Path, repository: str) -> str:
     return f"gh repo create {repository} --private --source {folder} --push"
 
 
+def repository_visibility(repository: str) -> str | None:
+    view = gh("repo", "view", repository, "--json", "visibility")
+    if view.returncode == 0:
+        return json.loads(view.stdout or "{}").get("visibility", "unknown").lower()
+    return None
+
+
+def report_existing_repository(repository: str) -> bool:
+    visibility = repository_visibility(repository)
+    if visibility is None:
+        return False
+    ui.warning(
+        f"{repository} already exists ({visibility}); nothing was changed. "
+        "To use its history, clone it into a separate folder."
+    )
+    return True
+
+
 def publish_to_github(root: Path) -> None:
     """Offer a private GitHub repository; never block onboarding on failure."""
     if not own_repository(root) or not has_commit(root):
@@ -116,6 +134,8 @@ def publish_to_github(root: Path) -> None:
             "then " + manual_publish_hint(root, repository_name(root))
         )
         return
+    if report_existing_repository(repository):
+        return
     if not ui.confirm(
         f"Back up this Factory to private GitHub repository {repository}?"
     ):
@@ -127,14 +147,7 @@ def publish_to_github(root: Path) -> None:
 
 
 def create_repository(root: Path, repository: str) -> None:
-    view = gh("repo", "view", repository, "--json", "visibility")
-    if view.returncode == 0:
-        visibility = json.loads(view.stdout or "{}").get("visibility", "unknown")
-        ui.warning(
-            f"{repository} already exists ({visibility.lower()}); nothing was changed. "
-            f"Connect it yourself: git -C {shlex.quote(str(root))} remote add origin "
-            f"https://github.com/{repository}.git"
-        )
+    if report_existing_repository(repository):
         return
     ui.action_start("Creating private GitHub repository...")
     created = gh(

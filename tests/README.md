@@ -196,6 +196,11 @@ GitHub commands and Cloudflare HTTP boundaries are substituted. They cover
 success, failure after repository creation, automatic registration and resume
 without overwriting application edits.
 
+`test_onboard_checks_existing_private_repository_before_rendering` verifies that
+onboarding reuses compatible Factory history and its startup registry from a
+local bare Git remote. An unrelated private repository leaves the chosen folder
+untouched. GitHub metadata comes from a local `gh` stand-in.
+
 The Factory template's own lifecycle suite checks neutral exports, generated
 setup scripts and owner-preserving Copier upgrades. Homebrew downloads,
 fresh macOS binary installation, live GitHub OAuth, engine credentials and

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -15,7 +16,15 @@ import yaml
 from cli import factory_app, factory_artifacts, factory_harness
 from cli import wizard_output as ui
 from cli.factory_channels import channels
-from cli.factory_git import commit_factory, commit_registration, publish_to_github
+from cli.factory_git import (
+    commit_factory,
+    commit_registration,
+    git,
+    github_login,
+    publish_to_github,
+    repository_name,
+    repository_visibility,
+)
 from cli.factory_prerequisites import ensure_factory_tools
 from cli.factory_progress import checkpoint, resume_plan, setup_workspace, show_status
 from cli.factory_runs import runs
@@ -471,6 +480,48 @@ def ask_factory_folder(source: str) -> Path:
         ui.error(f"{problem} Choose another folder.")
 
 
+def offer_factory_checkout(destination: Path, source: str) -> None:
+    if destination.is_symlink() or (
+        destination.exists()
+        and (not destination.is_dir() or any(destination.iterdir()))
+    ):
+        return
+    owner = github_login() if shutil.which("gh") else ""
+    if not owner:
+        return
+    repository = f"{owner}/{repository_name(destination)}"
+    if repository_visibility(repository) != "private":
+        return
+    if ui.confirm(f"Use existing private Factory {repository} in {destination}?"):
+        checkout_factory(destination, source, repository)
+
+
+def checkout_factory(destination: Path, source: str, repository: str) -> None:
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+            checkout = Path(stage) / "factory"
+            git(
+                Path(stage),
+                "clone",
+                "--quiet",
+                "--",
+                f"https://github.com/{repository}.git",
+                str(checkout),
+            )
+            if not is_factory(checkout) or destination_problem(checkout, source):
+                raise click.ClickException(
+                    f"{repository} is not a compatible Factory workspace."
+                )
+            registry_document(checkout)
+            checkout.rename(destination)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise click.ClickException(
+            f"Could not check out {repository} at {destination}."
+        ) from exc
+    ui.success(f"Using existing Factory at {destination}.")
+
+
 def prepare_onboarding(
     project_dir, source, version, resume, upgrade_hub, plan, storage=None
 ):
@@ -505,6 +556,8 @@ def prepare_onboarding(
         raise click.ClickException(
             "Select an existing Factory with an accessible Hub to upgrade."
         )
+    if not (resume or plan.unattended):
+        offer_factory_checkout(project_dir.expanduser().absolute(), source)
     try:
         destination = initialize_factory(
             project_dir,
