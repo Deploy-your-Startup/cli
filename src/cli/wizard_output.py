@@ -127,7 +127,6 @@ def banner(*, animate: bool = True) -> None:
     motion = (
         animate
         and terminal.supports_color()
-        and not os.environ.get("CI")
         and not os.environ.get("STARTUP_NO_ANIMATION")
         and shutil.get_terminal_size().columns >= len(prefix) + 4
     )
@@ -203,7 +202,7 @@ def info(text: str) -> None:
 
 def success(text: str) -> None:
     """Display a success message."""
-    click.echo(terminal.style("  ✓ ", fg="green", bold=True) + text)
+    click.echo(terminal.accent("  ✓ ") + text)
 
 
 def error(text: str) -> None:

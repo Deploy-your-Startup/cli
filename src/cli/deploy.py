@@ -14,6 +14,7 @@ from pathlib import Path
 
 import httpx
 
+from cli import wizard_output as ui
 from cli.ansible_bin import ansible_bin
 
 REDIRECT_URI = "http://localhost:8080/callback"
@@ -73,11 +74,11 @@ class OAuthHandler(http.server.SimpleHTTPRequestHandler):
             ACCESS_TOKEN = token_res.json().get("access_token")
             # The token itself stays out of the terminal - it grants everything
             # the OAuth scope covers, and this runs where scrollback is kept.
-            print("✅ Access token received")
+            ui.success("Access token received")
         # Top-level boundary: any failure here is reported to the user and
         # handled, never surfaced as a traceback.
         except Exception as e:  # noqa: BLE001
-            print(f"❌ Error while fetching token: {e}")
+            ui.error(f"Error while fetching token: {e}")
             self.send_response(500)
             self.end_headers()
             self.wfile.write(b"Token fetch failed")
@@ -97,13 +98,13 @@ def start_callback_server():
     global httpd  # noqa: PLW0603 — shutdown() is called from another thread
     handler = OAuthHandler
     httpd = socketserver.TCPServer(("", 8080), handler)
-    print("🌐 Waiting for GitHub callback at http://localhost:8080/callback ...")
+    ui.info("Waiting for GitHub callback at http://localhost:8080/callback ...")
     httpd.serve_forever()
 
 
 def start_oauth():
     auth_url = f"https://github.com/login/oauth/authorize?client_id={_oauth_client_id()}&redirect_uri={REDIRECT_URI}&scope=repo,workflow"
-    print("🌀 Opening browser for GitHub login...")
+    ui.info("Opening browser for GitHub login...")
     webbrowser.open(auth_url)
 
 
@@ -131,7 +132,7 @@ def run_ansible_deploy(
     Returns:
         bool: True if deployment was successful, False otherwise
     """
-    print("🚀 Running Ansible deployment...")
+    ui.info("Running Ansible deployment...")
     env = os.environ.copy()
     env["GITHUB_USER_TOKEN"] = token
 
@@ -187,8 +188,8 @@ def run_ansible_deploy(
         ]
 
         if verbose:
-            print(f"Using playbook at: {playbook_path}")
-            print(f"Running command: {' '.join(cmd)}")
+            ui.info(f"Using playbook at: {playbook_path}")
+            ui.info(f"Running command: {' '.join(cmd)}")
 
         subprocess.run(
             cmd,
@@ -198,7 +199,7 @@ def run_ansible_deploy(
         )
         return True
     except subprocess.CalledProcessError as e:
-        print(f"❌ Ansible deployment failed: {e}")
+        ui.error(f"Ansible deployment failed: {e}")
         return False
 
 
@@ -211,7 +212,7 @@ def generate_default_playbook(path, verbose=False):
         verbose (bool): Whether to enable verbose output
     """
     if verbose:
-        print(f"No existing playbook found. Generating a default one at {path}")
+        ui.info(f"No existing playbook found. Generating a default one at {path}")
 
     default_playbook = """---
 # Default playbook for GitHub repository creation
@@ -246,13 +247,13 @@ def generate_default_playbook(path, verbose=False):
 
     - name: Success message
       debug:
-        msg: "🎉 Successfully created repository {{ repo_name }} from template {{ template_owner }}/{{ template_repo }}"
+        msg: "Successfully created repository {{ repo_name }} from template {{ template_owner }}/{{ template_repo }}"
 """
 
     # Create the playbook file
     path.write_text(default_playbook)
     if verbose:
-        print("Default playbook generated successfully")
+        ui.success("Default playbook generated successfully")
 
 
 def deploy_github_repo(
@@ -284,7 +285,7 @@ def deploy_github_repo(
         _oauth_client_id()
         _oauth_client_secret()
     except RuntimeError as exc:
-        print(f"❌ {exc}")
+        ui.error(str(exc))
         return 1
 
     # 1. Start the callback server in a background thread
@@ -310,5 +311,5 @@ def deploy_github_repo(
         )
         return 0 if success else 1
     else:
-        print("❌ No access token received – exiting.")
+        ui.error("No access token received – exiting.")
         return 1

@@ -14,6 +14,7 @@ def supports_color() -> bool:
         sys.stdout.isatty()
         and os.environ.get("TERM", "dumb") != "dumb"
         and not os.environ.get("NO_COLOR")
+        and not os.environ.get("CI")
     )
 
 

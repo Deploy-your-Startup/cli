@@ -697,6 +697,7 @@ if args[:1] == ['api'] and 'user' in args:
     if not login: sys.exit(1)
     print('42\\t' + login if '@tsv' in args[-1] else login); sys.exit(0)
 if args[:2] == ['repo', 'view']:
+    if os.environ.get('GH_PRIVATE_REPO') == args[2]: print('{"visibility": "PRIVATE"}'); sys.exit(0)
     if os.environ.get('GH_EXISTING'): print('{"visibility": "PUBLIC"}'); sys.exit(0)
     sys.exit(1)
 if args[:2] == ['repo', 'create']:
@@ -739,6 +740,74 @@ def github(tmp_path):
 
 def log(root, *args):
     return git(root, "log", "--format=%an <%ae>|%s", *args).stdout.splitlines()
+
+
+@pytest.mark.parametrize("compatible", [True, False])
+def test_onboard_checks_existing_private_repository_before_rendering(
+    workspace, github, compatible
+):
+    # GIVEN GitHub already holds a private repository for this folder name.
+    source, old_checkout = workspace
+    env, recorded, remote = github
+    assert initialize(workspace, "--github", env=env, answers="\n").returncode == 0
+    registry = (
+        "projects: [{name: demo, repo: 'https://github.com/example-owner/demo.git'}]\n"
+    )
+    (old_checkout / "projects.yaml").write_text(registry)
+    if not compatible:
+        (old_checkout / ".startup-factory.yml").unlink()
+    git(old_checkout, "-c", "commit.gpgsign=false", "commit", "-am", "Owner registry")
+    git(old_checkout, "push")
+    calls_before_onboarding = len(recorded())
+
+    tools = Path(env["PATH"].split(os.pathsep)[0])
+    for name in ("mise", "uv", "yq", "kubectl"):
+        tool = tools / name
+        tool.write_text("#!/bin/sh\nexit 0\n")
+        tool.chmod(0o755)
+    destination = source.parent / "startup-factory"
+    owner_repo = "example-owner/startup-factory"
+    remote_url = f"https://github.com/{owner_repo}.git"
+    env.update(
+        GH_PRIVATE_REPO=owner_repo,
+        GIT_CONFIG_COUNT="1",
+        GIT_CONFIG_KEY_0=f"url.{remote}.insteadOf",
+        GIT_CONFIG_VALUE_0=remote_url,
+    )
+
+    # WHEN the owner starts onboarding in a fresh folder and accepts the checkout.
+    result = cli(
+        source.parent,
+        "factory",
+        "onboard",
+        "--project-dir",
+        str(destination),
+        "--template",
+        str(source),
+        "--version",
+        "v1.0.0",
+        answers="y\n",
+        env=env,
+    )
+
+    assert f"Use existing private Factory {owner_repo}" in result.stdout
+    if compatible:
+        # THEN the workspace comes from GitHub with its old history and registry.
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert (destination / "projects.yaml").read_text() == registry
+        assert log(destination) == log(remote)
+        assert (
+            git(destination, "config", "remote.origin.url").stdout.strip() == remote_url
+        )
+    else:
+        # THEN an unrelated repository leaves the destination unused.
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "not a compatible Factory workspace" in result.stderr
+        assert not destination.exists()
+    assert recorded()[calls_before_onboarding:] == [
+        ["api", "--hostname", "github.com", "user", "-q", ".login"],
+        ["repo", "view", owner_repo, "--json", "visibility"],
+    ]
 
 
 def test_init_commits_factory_and_backs_it_up_privately(workspace, github):

@@ -76,7 +76,14 @@ def doctor_environment(tmp_path):
         "DOCTOR_GH_STATUS": "authenticated",
         "TERM": "xterm-256color",
     }
-    for name in ("NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE"):
+    for name in (
+        "NO_COLOR",
+        "FORCE_COLOR",
+        "CLICOLOR",
+        "CLICOLOR_FORCE",
+        "COLORTERM",
+        "CI",
+    ):
         environment.pop(name, None)
     return environment
 
@@ -126,10 +133,22 @@ def test_doctor_reports_passes_and_missing_prerequisites(
     )
 
 
-def test_doctor_uses_green_checks_and_red_crosses_in_a_terminal(
-    tmp_path, doctor_environment
+@pytest.mark.parametrize(
+    ("settings", "accent", "error"),
+    [
+        ({"COLORTERM": "truecolor"}, "\x1b[38;2;156;190;220m", "\x1b[31m\x1b[1m"),
+        ({}, "\x1b[38;5;110m", "\x1b[31m\x1b[1m"),
+        ({"TERM": "xterm"}, "", "\x1b[31m\x1b[1m"),
+        ({"NO_COLOR": "1"}, "", ""),
+        ({"TERM": "dumb"}, "", ""),
+        ({"CI": "1"}, "", ""),
+    ],
+)
+def test_doctor_matches_installer_status_colors_in_a_terminal(
+    tmp_path, doctor_environment, settings, accent, error
 ):
     # GIVEN the same prerequisite checks in an interactive terminal.
+    doctor_environment.update(settings)
     master, slave = pty.openpty()
     output = b""
     try:
@@ -159,8 +178,12 @@ def test_doctor_uses_green_checks_and_red_crosses_in_a_terminal(
     # THEN the symbols carry the terminal colors and labels stay readable.
     text = output.decode("utf-8")
     assert result.returncode == 1, text
-    assert "\x1b[32m\x1b[1m  ✓ \x1b[0mgit executable on PATH" in text
-    assert "\x1b[31m\x1b[1m  ✗ \x1b[0mMissing: uv executable on PATH" in text
+    reset = "\x1b[0m" if error else ""
+    assert f"{accent}  ✓ {reset}git executable on PATH" in text
+    assert f"{error}  ✗ {reset}Missing: uv executable on PATH" in text
+    assert "\x1b[32m" not in text
+    if not error:
+        assert "\x1b[" not in text
     assert "synthetic-private-token" not in text
 
 
