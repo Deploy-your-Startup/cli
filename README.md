@@ -94,7 +94,7 @@ startup doctor
 startup bootstrap
 ```
 
-`startup doctor` marks satisfied prerequisites with a green `✓` and missing ones
+`startup doctor` marks satisfied prerequisites with a brand-blue `✓` and missing ones
 with a red `✗ Missing:` followed by the requirement and available setup guidance.
 Redirected output keeps the symbols without terminal color codes.
 

@@ -10,15 +10,15 @@ The design is implemented with Click; no rendering dependency is added.
 | Accent | Homepage `#9cbedc`: RGB `156;190;220` on truecolor terminals, xterm color 110 on 256-color terminals, terminal foreground otherwise. |
 | Text | Inherit the terminal's foreground, background and font. Use bold only for the wordmark and summary headings. |
 | Progress | One short `2/6  Project setup` line. Preserve the detailed command output below it. |
-| Status | One leading symbol per message. Green `✓`, red `✗` and yellow `!` keep their existing success, failure and warning meanings. Informational marks use the brand accent. |
+| Status | One leading symbol per message. Success `✓` and informational `·` marks use the installer's blue accent; red `✗` and yellow `!` distinguish errors and warnings. Normal text keeps the terminal foreground. |
 | Summary | Plain labelled rows, then the next commands or Actions link. Long paths and URLs are preserved; no fixed-width frame or colored text block. |
 | Motion | Keep the existing brief rocket reveal once, before bootstrap questions. The settled wordmark is static, matching the installer. Provider setup does not replay the animation. |
 
 `src/cli/terminal_style.py` owns terminal capability checks and the palette.
 Bootstrap, doctor and Hetzner output share it. A nonempty `NO_COLOR`, `TERM=dumb`,
-and redirected output disable styling and animation. A nonempty `CI` or
-`STARTUP_NO_ANIMATION` disables motion; colors still depend on an output terminal.
-This preserves doctor's status colors when explicitly run in a CI pseudo-terminal.
+and redirected output disable styling and animation. A nonempty `CI` also disables
+both, matching the installer. `STARTUP_NO_ANIMATION` disables motion while keeping
+supported terminal colors.
 These settings govern the CLI's own output; subprocesses retain control of their
 logs.
 
